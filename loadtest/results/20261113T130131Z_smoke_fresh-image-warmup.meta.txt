@@ -1,0 +1,5 @@
+scenario=smoke label=fresh-image-warmup started=20261113T130131Z
+commit=e9c2af5 dirty=104
+docker=cpus=4 mem_bytes=6214496256 server=29.9.3
+k6_args=
+k6_exit=0 provider_hits=0

@@ -1,0 +1,66 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✗ 'rate>0.99' rate=96.86%
+
+    http_req_duration{name:resume_list}
+    ✓ 'p(95)<500' p(95)=47.34ms
+
+    http_req_duration{name:usage}
+    ✓ 'p(95)<500' p(95)=54.27ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......................: 3599   9.32802/s
+    checks_succeeded...................: 96.86% 3486 out of 3599
+    checks_failed......................: 3.13%  113 out of 3599
+
+    ✓ upload-url 201/200
+    ✓ s3 PUT 200
+    ✓ complete 200/202
+    ✗ resume reached PARSED
+      ↳  33% — ✓ 57 / ✗ 113
+    ✓ resume list 200
+    ✓ usage 200
+    ✓ match history 200
+    ✓ job create 201/200
+    ✓ match trigger 202/200
+    ✓ match scored
+    ✓ analysis trigger 202/200
+    ✓ analysis stored
+
+    CUSTOM
+    analysis_e2e............................................................: avg=2.24s   min=1.04s   med=1.63s    max=18.18s   p(90)=2.75s   p(95)=3.6s   
+    ingestion_e2e...........................................................: avg=1.74s   min=550ms   med=604ms    max=16.79s   p(90)=3.19s   p(95)=8.45s  
+    match_e2e...............................................................: avg=16.07s  min=530ms   med=17.53s   max=39.9s    p(90)=30.29s  p(95)=34.73s 
+    pipeline_timeouts.......................................................: 113   0.292878/s
+
+    HTTP
+    http_req_duration.......................................................: avg=24.29ms min=2.19ms  med=12.9ms   max=425.06ms p(90)=56.63ms p(95)=85.13ms
+      { expected_response:true }............................................: avg=24.29ms min=2.19ms  med=12.9ms   max=425.06ms p(90)=56.63ms p(95)=85.13ms
+      { name:resume_list }..................................................: avg=13.5ms  min=2.19ms  med=7.35ms   max=168.95ms p(90)=28.61ms p(95)=47.34ms
+      { name:usage }........................................................: avg=16.19ms min=3.03ms  med=8.47ms   max=221.17ms p(90)=30.37ms p(95)=54.27ms
+    http_req_failed.........................................................: 0.00% 0 out of 40327
+    http_reqs...............................................................: 40327 104.520998/s
+
+    EXECUTION
+    dropped_iterations......................................................: 73    0.189204/s
+    iteration_duration......................................................: avg=15.58s  min=10.69ms med=107.82ms max=1m30s    p(90)=1m30s   p(95)=1m30s  
+    iterations..............................................................: 988   2.560735/s
+    vus.....................................................................: 0     min=0          max=129
+    vus_max.................................................................: 153   min=80         max=153
+
+    NETWORK
+    data_received...........................................................: 40 MB 103 kB/s
+    data_sent...............................................................: 32 MB 84 kB/s
+
+
+
+time="2026-11-13T12:32:51Z" level=error msg="thresholds on metrics 'checks' have been crossed"
+

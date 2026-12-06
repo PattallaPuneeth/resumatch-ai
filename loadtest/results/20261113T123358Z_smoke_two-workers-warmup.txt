@@ -1,0 +1,56 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1.0' rate=100.00%
+
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......................: 17      1.337153/s
+    checks_succeeded...................: 100.00% 17 out of 17
+    checks_failed......................: 0.00%   0 out of 17
+
+    ✓ upload-url 201/200
+    ✓ s3 PUT 200
+    ✓ complete 200/202
+    ✓ resume reached PARSED
+    ✓ job create 201/200
+    ✓ match trigger 202/200
+    ✓ match scored
+    ✓ analysis trigger 202/200
+    ✓ analysis stored
+    ✓ analysis llmStatus SUCCESS (mock LLM)
+    ✓ replay has X-Idempotency-Replay: true
+    ✓ analyses meter grew exactly once
+    ✓ resume list 200
+    ✓ usage 200
+    ✓ match history 200
+
+    CUSTOM
+    analysis_e2e............................................................: avg=2.05s   min=13ms   med=2.05s  max=4.09s    p(90)=3.68s   p(95)=3.89s  
+    ingestion_e2e...........................................................: avg=6.14s   min=6.14s  med=6.14s  max=6.14s    p(90)=6.14s   p(95)=6.14s  
+    match_e2e...............................................................: avg=1.03s   min=1.03s  med=1.03s  max=1.03s    p(90)=1.03s   p(95)=1.03s  
+
+    HTTP
+    http_req_duration.......................................................: avg=14.25ms min=3.52ms med=6.67ms max=167.53ms p(90)=18.21ms p(95)=33.59ms
+      { expected_response:true }............................................: avg=14.25ms min=3.52ms med=6.67ms max=167.53ms p(90)=18.21ms p(95)=33.59ms
+    http_req_failed.........................................................: 0.00% 0 out of 40
+    http_reqs...............................................................: 40    3.146241/s
+
+    EXECUTION
+    iteration_duration......................................................: avg=11.33s  min=11.33s med=11.33s max=11.33s   p(90)=11.33s  p(95)=11.33s 
+    iterations..............................................................: 1     0.078656/s
+    vus.....................................................................: 1     min=0       max=1
+    vus_max.................................................................: 1     min=1       max=1
+
+    NETWORK
+    data_received...........................................................: 64 kB 5.0 kB/s
+    data_sent...............................................................: 58 kB 4.6 kB/s
+
+
+

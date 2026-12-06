@@ -1,0 +1,56 @@
+time="2026-11-13T12:21:57Z" level=warning msg="Insufficient VUs, reached 200 active VUs and cannot initialize more" executor=ramping-arrival-rate scenario=match
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✗ 'rate>0.99' rate=97.47%
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+    match_e2e
+    ✗ 'p(95)<10000' p(95)=1m9s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......................: 3084   6.208242/s
+    checks_succeeded...................: 97.47% 3006 out of 3084
+    checks_failed......................: 2.52%  78 out of 3084
+
+    ✓ upload-url 201/200
+    ✓ s3 PUT 200
+    ✓ complete 200/202
+    ✓ resume reached PARSED
+    ✓ job create 201/200
+    ✓ match trigger 202/200
+    ✗ match scored
+      ↳  88% — ✓ 604 / ✗ 78
+
+    CUSTOM
+    ingestion_e2e...........................................................: avg=2.36s   min=552ms    med=789.5ms max=20.2s    p(90)=6.21s    p(95)=12.12s  
+    match_e2e...............................................................: avg=11.55s  min=518ms    med=1.53s   max=1m29s    p(90)=42.6s    p(95)=1m9s    
+    pipeline_timeouts.......................................................: 78    0.157018/s
+
+    HTTP
+    http_req_duration.......................................................: avg=118.1ms min=2.91ms   med=74.92ms max=896.44ms p(90)=293.43ms p(95)=371.99ms
+      { expected_response:true }............................................: avg=118.1ms min=2.91ms   med=74.92ms max=896.44ms p(90)=293.43ms p(95)=371.99ms
+    http_req_failed.........................................................: 0.00% 0 out of 38272
+    http_reqs...............................................................: 38272 77.043393/s
+
+    EXECUTION
+    dropped_iterations......................................................: 178   0.358323/s
+    iteration_duration......................................................: avg=21.15s  min=523.34ms med=1.63s   max=1m33s    p(90)=1m30s    p(95)=1m30s   
+    iterations..............................................................: 682   1.372899/s
+    vus.....................................................................: 0     min=0          max=200
+    vus_max.................................................................: 200   min=40         max=200
+
+    NETWORK
+    data_received...........................................................: 33 MB 67 kB/s
+    data_sent...............................................................: 28 MB 56 kB/s
+
+
+
+time="2026-11-13T12:22:48Z" level=error msg="thresholds on metrics 'checks, match_e2e' have been crossed"
+

@@ -1,0 +1,5 @@
+scenario=single_upload label=scan1-fresh started=20261113T130216Z
+commit=e9c2af5 dirty=108
+docker=cpus=4 mem_bytes=6214496256 server=29.9.3
+k6_args=-e FIXTURE=scan1
+k6_exit=0 provider_hits=0

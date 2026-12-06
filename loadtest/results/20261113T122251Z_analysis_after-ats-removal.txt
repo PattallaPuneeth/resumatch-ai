@@ -1,0 +1,55 @@
+
+
+  █ THRESHOLDS 
+
+    analysis_e2e
+    ✗ 'p(95)<15000' p(95)=18.08s
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......................: 1065    5.172243/s
+    checks_succeeded...................: 100.00% 1065 out of 1065
+    checks_failed......................: 0.00%   0 out of 1065
+
+    ✓ upload-url 201/200
+    ✓ s3 PUT 200
+    ✓ complete 200/202
+    ✓ resume reached PARSED
+    ✓ job create 201/200
+    ✓ match trigger 202/200
+    ✓ match scored
+    ✓ analysis trigger 202/200
+    ✓ analysis stored
+
+    CUSTOM
+    analysis_e2e............................................................: avg=3.86s   min=1.03s med=1.05s   max=19.18s   p(90)=15.75s  p(95)=18.08s 
+    ingestion_e2e...........................................................: avg=644.5ms min=554ms med=579ms   max=1.26s    p(90)=694.4ms p(95)=1.18s  
+    match_e2e...............................................................: avg=1.91s   min=517ms med=531ms   max=9.23s    p(90)=6.26s   p(95)=6.72s  
+
+    HTTP
+    http_req_duration.......................................................: avg=14.72ms min=3.3ms med=10.42ms max=330.44ms p(90)=26.48ms p(95)=37.25ms
+      { expected_response:true }............................................: avg=14.72ms min=3.3ms med=10.42ms max=330.44ms p(90)=26.48ms p(95)=37.25ms
+    http_req_failed.........................................................: 0.00%  0 out of 3160
+    http_reqs...............................................................: 3160   15.346749/s
+
+    EXECUTION
+    iteration_duration......................................................: avg=5.94s   min=1.55s med=1.61s   max=27.77s   p(90)=20s     p(95)=24.4s  
+    iterations..............................................................: 181    0.879038/s
+    vus.....................................................................: 0      min=0         max=28
+    vus_max.................................................................: 40     min=40        max=40
+
+    NETWORK
+    data_received...........................................................: 4.5 MB 22 kB/s
+    data_sent...............................................................: 3.2 MB 16 kB/s
+
+
+
+time="2026-11-13T12:26:20Z" level=error msg="thresholds on metrics 'analysis_e2e' have been crossed"
+

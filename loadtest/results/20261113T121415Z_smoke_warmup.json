@@ -1,0 +1,265 @@
+{
+    "root_group": {
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "upload-url 201/200": {
+                    "name": "upload-url 201/200",
+                    "path": "::upload-url 201/200",
+                    "id": "6f2b3b2a874227f96a68ca5ac2f44f41",
+                    "passes": 1,
+                    "fails": 0
+                },
+                "s3 PUT 200": {
+                    "name": "s3 PUT 200",
+                    "path": "::s3 PUT 200",
+                    "id": "1d77bdd5ae006fbf51c22c632c40ad89",
+                    "passes": 1,
+                    "fails": 0
+                },
+                "complete 200/202": {
+                    "path": "::complete 200/202",
+                    "id": "c26c7e3995bb17e7f07bbac01d1d89b2",
+                    "passes": 1,
+                    "fails": 0,
+                    "name": "complete 200/202"
+                },
+                "resume reached PARSED": {
+                    "name": "resume reached PARSED",
+                    "path": "::resume reached PARSED",
+                    "id": "8ed4530fbe6b558b3b40b3a83ed7076c",
+                    "passes": 1,
+                    "fails": 0
+                },
+                "job create 201/200": {
+                    "name": "job create 201/200",
+                    "path": "::job create 201/200",
+                    "id": "d923b3a9ece059aaa33b34f6b05d2798",
+                    "passes": 1,
+                    "fails": 0
+                },
+                "match trigger 202/200": {
+                    "passes": 1,
+                    "fails": 0,
+                    "name": "match trigger 202/200",
+                    "path": "::match trigger 202/200",
+                    "id": "79b9d245533407dac815e81108f01cf5"
+                },
+                "match scored": {
+                    "name": "match scored",
+                    "path": "::match scored",
+                    "id": "c7028074650c984d7ab56fe254f42761",
+                    "passes": 1,
+                    "fails": 0
+                },
+                "analysis trigger 202/200": {
+                    "fails": 0,
+                    "name": "analysis trigger 202/200",
+                    "path": "::analysis trigger 202/200",
+                    "id": "c5e44bcc31f9725a8bd7d38181144cee",
+                    "passes": 2
+                },
+                "analysis stored": {
+                    "id": "8857d0be017b85c19432f167fc4b9df0",
+                    "passes": 2,
+                    "fails": 0,
+                    "name": "analysis stored",
+                    "path": "::analysis stored"
+                },
+                "analysis llmStatus SUCCESS (mock LLM)": {
+                    "name": "analysis llmStatus SUCCESS (mock LLM)",
+                    "path": "::analysis llmStatus SUCCESS (mock LLM)",
+                    "id": "8ca23e23be2302a0db6f948e42965795",
+                    "passes": 1,
+                    "fails": 0
+                },
+                "replay has X-Idempotency-Replay: true": {
+                    "name": "replay has X-Idempotency-Replay: true",
+                    "path": "::replay has X-Idempotency-Replay: true",
+                    "id": "3233f5e6fbc7bef0eca8b2087a469962",
+                    "passes": 1,
+                    "fails": 0
+                },
+                "analyses meter grew exactly once": {
+                    "path": "::analyses meter grew exactly once",
+                    "id": "bebed4ea38d4126f073e591af929d8c1",
+                    "passes": 1,
+                    "fails": 0,
+                    "name": "analyses meter grew exactly once"
+                },
+                "resume list 200": {
+                    "name": "resume list 200",
+                    "path": "::resume list 200",
+                    "id": "91cab7f73a5649bbcbc3f54915e95d34",
+                    "passes": 1,
+                    "fails": 0
+                },
+                "usage 200": {
+                    "name": "usage 200",
+                    "path": "::usage 200",
+                    "id": "f97f0bc2b2ab3715631d5b9be0fdbd51",
+                    "passes": 1,
+                    "fails": 0
+                },
+                "match history 200": {
+                    "id": "e2e0f9fb775aca965d3ecf5640ec9945",
+                    "passes": 1,
+                    "fails": 0,
+                    "name": "match history 200",
+                    "path": "::match history 200"
+                }
+            },
+        "name": "",
+        "path": ""
+    },
+    "metrics": {
+        "data_received": {
+            "count": 53648,
+            "rate": 7120.9326472590465
+        },
+        "http_req_receiving": {
+            "avg": 0.18498764285714286,
+            "min": 0.082373,
+            "med": 0.1472395,
+            "max": 0.757873,
+            "p(90)": 0.2838971,
+            "p(95)": 0.32516434999999994
+        },
+        "vus": {
+            "value": 1,
+            "min": 0,
+            "max": 1
+        },
+        "http_req_sending": {
+            "med": 0.0381215,
+            "max": 13.182879,
+            "p(90)": 0.13838470000000003,
+            "p(95)": 0.24254909999999985,
+            "avg": 0.5257163214285715,
+            "min": 0.014988
+        },
+        "iterations": {
+            "count": 1,
+            "rate": 0.13273435444488232
+        },
+        "http_reqs": {
+            "count": 28,
+            "rate": 3.716561924456705
+        },
+        "vus_max": {
+            "value": 1,
+            "min": 1,
+            "max": 1
+        },
+        "checks": {
+            "passes": 17,
+            "fails": 0,
+            "thresholds": {
+                "rate==1.0": false
+            },
+            "value": 1
+        },
+        "http_req_blocked": {
+            "med": 0.0076495,
+            "max": 2.150289,
+            "p(90)": 0.5605081000000001,
+            "p(95)": 1.204929149999999,
+            "avg": 0.18266260714285704,
+            "min": 0.003516
+        },
+        "match_e2e": {
+            "max": 2666,
+            "p(90)": 2666,
+            "p(95)": 2666,
+            "avg": 2666,
+            "min": 2666,
+            "med": 2666
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 28,
+            "thresholds": {
+                "rate==0": false
+            },
+            "value": 0
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "data_sent": {
+            "count": 52221,
+            "rate": 6931.520723466199
+        },
+        "iteration_duration": {
+            "max": 5571.875991,
+            "p(90)": 5571.875991,
+            "p(95)": 5571.875991,
+            "avg": 5571.875991,
+            "min": 5571.875991,
+            "med": 5571.875991
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 49.98086003571428,
+            "min": 4.752267,
+            "med": 15.9029445,
+            "max": 474.511151,
+            "p(90)": 62.70088400000001,
+            "p(95)": 270.67389539999954
+        },
+        "ingestion_e2e": {
+            "p(95)": 1694,
+            "avg": 1694,
+            "min": 1694,
+            "med": 1694,
+            "max": 1694,
+            "p(90)": 1694
+        },
+        "http_req_connecting": {
+            "avg": 0.07180207142857142,
+            "min": 0,
+            "med": 0,
+            "max": 0.579891,
+            "p(90)": 0.43910780000000005,
+            "p(95)": 0.5118636
+        },
+        "http_req_waiting": {
+            "avg": 49.27015607142857,
+            "min": 4.595284,
+            "med": 14.5022035,
+            "max": 474.212194,
+            "p(90)": 62.49284950000001,
+            "p(95)": 270.41471814999954
+        },
+        "analysis_e2e": {
+            "p(90)": 977.5,
+            "p(95)": 1029.25,
+            "avg": 563.5,
+            "min": 46,
+            "med": 563.5,
+            "max": 1081
+        },
+        "http_req_duration": {
+            "avg": 49.98086003571428,
+            "min": 4.752267,
+            "med": 15.9029445,
+            "max": 474.511151,
+            "p(90)": 62.70088400000001,
+            "p(95)": 270.67389539999954
+        }
+    },
+    "setup_data": {
+        "users": [
+            {
+                "issuedAt": 1794572059032,
+                "password": "Lt#c06f4089b597!9aZ",
+                "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkNjg3OTM4My1iNzBmLTRlYzktOWQzYi05MmYwOTNkOWY2NWIiLCJzaWQiOiI3ZTNjMTBkZC05NGFjLTQyZWMtYmY1Yy00YTUxZDRiNzc0N2YiLCJ1c2VybmFtZSI6Imx0X2Q1ZDA2Ml8wIiwicm9sZSI6IkNBTkRJREFURSIsImlhdCI6MTc5NDU3MjA1OSwiZXhwIjoxNzk0NTcyOTU5fQ.vHzi_OmQ_SesnviJQthAay2xhGymzdCd0IOamUHij44",
+                "username": "lt_d5d062_0"
+            }
+        ]
+    }
+}
