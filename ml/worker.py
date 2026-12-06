@@ -698,8 +698,8 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
                     "w_vec": scores.get("w_vec", 0.10),
                 },
                 "thresholds": {
-                    "strong": 75.0,
-                    "weak": 45.0,
+                    "strong": 70.0,
+                    "weak": 40.0,
                 },
             },
         }
@@ -719,7 +719,7 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
         )
 
         # Record production monitoring metrics (score distributions, zero-passage monitor)
-        verdict = "strong" if final_score >= 75.0 else ("medium" if final_score >= 45.0 else "weak")
+        verdict = "strong" if final_score >= 70.0 else ("medium" if final_score >= 40.0 else "weak")
         record_match_metrics(
             final_score=final_score,
             scores=scores,

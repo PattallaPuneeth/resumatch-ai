@@ -85,7 +85,8 @@ def generate_embeddings(texts: list[str]) -> list[list[float]]:
     if tokenizer is not None:
         for idx, text in enumerate(texts):
             encoded = tokenizer.encode(text, add_special_tokens=True)
-            if len(encoded) > model.max_seq_length:
+            max_len = model.max_seq_length
+            if max_len is not None and len(encoded) > max_len:
                 raise ValueError(
                     f"Text at index {idx} has {len(encoded)} tokens, which exceeds "
                     f"the embedding model maximum sequence length of {model.max_seq_length}. "

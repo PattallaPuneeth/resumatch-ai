@@ -54,7 +54,9 @@ Preferred Skills
 
 def test_embed_query_text_handles_job_descriptions_longer_than_model_window() -> None:
     tokenizer = get_embedder().tokenizer
-    assert len(tokenizer.encode(REALISTIC_JD)) > get_embedder().max_seq_length
+    max_len = get_embedder().max_seq_length
+    assert max_len is not None
+    assert len(tokenizer.encode(REALISTIC_JD)) > max_len
     with pytest.raises(ValueError):
         generate_embeddings([REALISTIC_JD])  # stored-chunk path stays strict
 

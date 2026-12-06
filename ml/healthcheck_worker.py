@@ -32,11 +32,13 @@ def check_worker_health(worker_id: str | None = None) -> int:
             # Fallback: check if any active worker heartbeat exists if hostname lookup differed
             keys = r.keys("resumatch:worker:heartbeat:*")
             if not keys:
-                print(f"FAIL: No heartbeat found for key {heartbeat_key} and no active workers registered")
+                print(
+                    f"FAIL: No heartbeat found for key {heartbeat_key} and no active workers registered"  # noqa: E501
+                )
                 return 1
             raw = r.get(keys[0])
             if not raw:
-                print(f"FAIL: No heartbeat data in {keys[0]}")
+                print(f"FAIL: No heartbeat data in {keys[0]!r}")
                 return 1
 
         data = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
@@ -48,7 +50,7 @@ def check_worker_health(worker_id: str | None = None) -> int:
             return 1
 
         print(
-            f"OK: Worker {data.get('worker_id', target_id)} is healthy (age: {age:.2f}s, roles: {data.get('roles')})"
+            f"OK: Worker {data.get('worker_id', target_id)} is healthy (age: {age:.2f}s, roles: {data.get('roles')})"  # noqa: E501
         )
         return 0
 
@@ -59,4 +61,3 @@ def check_worker_health(worker_id: str | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(check_worker_health())
-

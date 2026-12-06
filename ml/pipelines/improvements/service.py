@@ -63,8 +63,8 @@ def fetch_resume_vector(resume_id: str, raw_text: str) -> np.ndarray:
     vec_list = generate_embeddings([sample])
     if vec_list:
         v = np.asarray(vec_list[0], dtype=np.float32)
-        norm = np.linalg.norm(v)
-        return (v / norm) if norm > 1e-8 else v
+        norm_val = float(np.linalg.norm(v))
+        return (v / norm_val) if norm_val > 1e-8 else v
 
     return np.zeros(384, dtype=np.float32)
 

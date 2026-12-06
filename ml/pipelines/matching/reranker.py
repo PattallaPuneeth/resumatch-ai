@@ -244,7 +244,7 @@ def rerank_candidates(
             uncached_pairs.append(pair)
 
     if uncached_pairs:
-        new_scores = model.predict(uncached_pairs)
+        new_scores = model.predict(uncached_pairs)  # type: ignore[arg-type]
         if len(cache) > 8192:
             cache.clear()
         for idx, score in zip(uncached_indices, new_scores, strict=True):

@@ -261,7 +261,7 @@ PASSIVE_VOICE_REGEX = re.compile(
 )
 
 FILLER_PHRASES_REGEX = re.compile(
-    r"\b(?:various|multiple|several|numerous|etc\.?|and more|helped to|team player|hard[- ]working|detail[- ]oriented|results[- ]driven)\b",
+    r"\b(?:various|multiple|several|numerous|etc\.?|and more|helped to|team player|hard[- ]working|detail[- ]oriented|results[- ]driven)\b",  # noqa: E501
     re.IGNORECASE,
 )
 
@@ -286,7 +286,6 @@ METRIC_REGEX = re.compile(
     r")",
     re.IGNORECASE,
 )
-
 
 
 def has_quantified_metric(text: str) -> bool:
@@ -373,14 +372,16 @@ def extract_content_insights(
                     weak_openers_found.append(snippet)
 
     passive_voice_detected = bool(PASSIVE_VOICE_REGEX.search(raw_text)) if raw_text else False
-    filler_phrases_found = [
-        m.group(0) for m in FILLER_PHRASES_REGEX.finditer(raw_text)
-    ] if raw_text else []
+    filler_phrases_found = (
+        [m.group(0) for m in FILLER_PHRASES_REGEX.finditer(raw_text)] if raw_text else []
+    )
 
     # Bullets length check: micro-bullets (< 5 words), run-on bullets (> 35 words or > 300 chars)
     word_counts = [len(b.split()) for b in bullets]
     micro_bullets = [b for b, wc in zip(bullets, word_counts, strict=True) if wc < 5]
-    run_on_bullets = [b for b, wc in zip(bullets, word_counts, strict=True) if wc > 35 or len(b) > 300]
+    run_on_bullets = [
+        b for b, wc in zip(bullets, word_counts, strict=True) if wc > 35 or len(b) > 300
+    ]
 
     # Contextual skills in bullets
     skills_declared = [getattr(s, "name", str(s)).lower() for s in (skills or [])]
@@ -430,7 +431,7 @@ def extract_content_insights(
             "long_bullets_count": len(run_on_bullets),
             "micro_bullets_count": len(micro_bullets),
             "observation": (
-                f"{len(run_on_bullets)} bullets exceed standard length (>35 words). Aim for concise 12-28 word "
+                f"{len(run_on_bullets)} bullets exceed standard length (>35 words). Aim for concise 12-28 word "  # noqa: E501
                 "accomplishment statements."
                 if run_on_bullets
                 else "All bullet points adhere to concise length guidelines."
@@ -451,4 +452,3 @@ def extract_content_insights(
             ),
         },
     }
-
