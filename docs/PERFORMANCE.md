@@ -269,3 +269,29 @@ eval set and reranked 2× slower; bge-small was neutral on ranking and embedded 
 text upload. 1 GB survives every single-job case but leaves only about 250 MiB of headroom on the worst
 case before concurrency or the cross-encoder. **Recommendation: 2 GB for `ml-worker`, at least 1 GB for
 the `ml` API.** Re-measure under concurrent load after the Finding 1 fix, before choosing Render plans.
+
+## Finding 5: ingestion after ATS removal, and the OCR split (13 Nov 2026)
+
+Same laptop (4 vCPUs), mock LLM, 0 failed HTTP requests and 0 real provider calls in every run below.
+
+| Setup (ingestion, ramp to 2 uploads/s) | Reached PARSED | Text p95 | OCR p95 |
+|---|---|---|---|
+| 1 worker, OCR inline (default) | 21% | 77 s | 78 s |
+| 2 workers, OCR inline | 21% | n/a (all timeouts) | n/a |
+| OCR split, but OCR worker on a 13-day-old image | 81-84% (every scan failed) | 1.0 s | none finished |
+| **OCR split, current image, 1 worker + 2 OCR workers** | **100%** | **1.15 s (target 3.5 s: pass)** | 75 s (target 8 s: fail) |
+
+- **Cause of the ingestion collapse:** scanned PDFs run Tesseract for several seconds inside the one
+  parse slot, so every text upload queues behind them. Moving OCR to its own worker
+  (`OCR_QUEUE_ENABLED=true` with `--profile ocr-worker`) fixes text and DOCX completely.
+- **What is left:** OCR itself. Two OCR workers cannot keep up with about 0.5 scans/s on 4 vCPUs. That
+  needs more CPU or more OCR replicas, not code changes.
+- **Tesseract threads:** `OMP_THREAD_LIMIT=1` is now set for the worker containers, so two concurrent
+  scans no longer fight over the same cores.
+- **Gotcha:** `docker compose up --build` does not rebuild the `ml-ocr-worker` image unless that
+  service is named or the profile is active. A stale image still wrote the dropped `atsScore` column
+  and failed every scan. Always run with `--profile ocr-worker` when rebuilding.
+
+Other scenarios the same day (default, OCR inline): match 88% scored in 90 s (p95 69 s), analysis p95
+18 s with 181/181 stored, mixed: 33% of uploads PARSED, match p50 17.5 s. Raw files:
+`loadtest/results/20261113T12*`, `20261113T13*`.

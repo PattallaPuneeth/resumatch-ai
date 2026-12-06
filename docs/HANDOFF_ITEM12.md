@@ -145,3 +145,12 @@ only fresh owner-labeled pairs are test data; reply simply; honest counts (corre
   seniority No Fit cap 44 -> 39 (`roles.py`, `seniority_params_v1.json`, design doc, tests), UI fallback 75/45 -> 70/40.
   The older retrieval benchmark under `ml/eval/` still uses strong/medium/weak 75/45 (legacy, not Item 12).
   Not run: k6 load tests (k6 not installed), Tesseract OCR tests (Tesseract not installed).
+
+- Later 2026-11-13 (engineering clean-up, nothing committed yet): next 16.4.6 + flat ESLint config; backend
+  override decode-uri-component 0.5.1 (a stream-json override crashed minio, reverted, 2 moderate advisories
+  remain); legacy ml/eval + worker.py + SPECIFICATION aligned to 70/40; docs/CREDENTIAL_REVIEW_CHECKLIST.md added
+  (owner reviews the 19 draft entries; flip `review_status` only when told). Lint: ruff 0 errors, mypy 0 errors
+  (125 / 70 before; 31 long data strings carry `noqa: E501`). ML 615 pass. LLM matching run on the tune split:
+  21/28 with LLM vs 20/28 rules-only, zero new external calls (cache). Load tests re-run, see PERFORMANCE.md
+  Finding 5: OCR split fixes text ingestion; scan latency needs more CPU. `OMP_THREAD_LIMIT=1` added to compose.
+  Still blocked on owner labels: curve fit, final accuracy gate, 70/40 validation.

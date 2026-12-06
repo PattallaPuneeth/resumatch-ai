@@ -501,9 +501,9 @@ Phase 3C-1 --- Evaluation Harness and Extended Skill Taxonomy (IMPLEMENTED)
   - Structured modules:
     - `dataset.py`: Comprehensive dataset loader with strict schema validation (missing files, invalid labels, missing columns, duplicate pairs).
     - `metrics.py`: Computes Pairwise Ordering Accuracy, Label Classification Accuracy, per-tier Mean Scores, and Separation Margins ($Strong - Medium$, $Medium - Weak$). Canonical classification thresholds defined in `ml/eval/metrics.py`:
-      - **Strong Match**: $\text{score} \ge 75.0$ (`DEFAULT_STRONG_THRESHOLD = 75.0`)
-      - **Medium Match**: $45.0 \le \text{score} < 75.0$ (`DEFAULT_WEAK_THRESHOLD = 45.0`)
-      - **Weak Match**: $\text{score} < 45.0$
+      - **Strong Match**: $\text{score} \ge 70.0$ (`DEFAULT_STRONG_THRESHOLD = 70.0`)
+      - **Medium Match**: $45.0 \le \text{score} < 75.0$ (`DEFAULT_WEAK_THRESHOLD = 40.0`)
+      - **Weak Match**: $\text{score} < 40.0$
     - `ablation.py`: Evaluates 6 pipeline configurations (Lexical only, Semantic only, RRF only, RRF + Cross-Encoder, + Skill-Gap, Full Composite Blend) and exports structured ablation tables.
     - `calibration.py`: Performs deterministic stratified train/held-out splitting (seed=42) and grid-search parameter optimization against held-out benchmark pairs.
     - `runner.py`: End-to-end evaluation pipeline with SHA-256 disk-based artifact caching (`.eval_cache`) for sub-second repeat runs.
