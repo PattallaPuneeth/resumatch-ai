@@ -9,7 +9,7 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 - [x] Frontend fixes committed (`2bdb0c6`)
 - [ ] Commit the ML/scoring work (separate commits, not mixed with infra)
 - [ ] Push and get CI green on `main` (owner decides when)
-- [ ] Run backend tests with the CI database (`scripts/ci-local.ps1`); they need Postgres/Redis/MinIO on the CI ports
+- [x] Backend tests with the CI database (`scripts/ci-local.ps1 -BackendOnly`): 27 files, 472 tests pass (2026-12-06)
 
 ## B. Speed and smooth experience
 - [x] Live status stream connects through `/api/backend/v1/events/stream`
@@ -18,7 +18,8 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 - [ ] Run OCR as its own worker in production: `OCR_QUEUE_ENABLED=true` and `--profile ocr-worker`
 - [ ] Size servers: `ml-worker` 2 GB, `ml` 1 GB or more, enough CPU for OCR (text p95 1.15 s but scans p95 75 s vs 8 s target)
 - [ ] Re-measure memory with concurrent jobs on the real host
-- [ ] Look at mobile layout for dashboard, analyze and results pages (landing page was checked and is fine)
+- [x] Mobile layout (375 px): landing, dashboard and analyze have no sideways overflow; Playwright e2e passes (10 tests: a11y, phone layout, upload + live status + match, session refresh)
+- [ ] Look at the results page on a phone with a long real result
 - [ ] Slow-network check (throttled) on upload and analyze
 
 ## C. Reliability
