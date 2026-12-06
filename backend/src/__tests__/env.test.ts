@@ -152,6 +152,10 @@ describe('Environment Configuration - Production Boot Guard (Phase 9 - C5)', () 
     INTERNAL_API_TOKEN: 'super-strong-production-internal-token-987654321',
     ALLOW_DEV_DEFAULTS: 'false',
     ENFORCE_PRODUCTION_BOOT_GUARD: 'true',
+    COOKIE_SECURE: 'true',
+    TRUST_PROXY: 'true',
+    CORS_ORIGIN: 'https://app.example.com',
+    S3_PUBLIC_ENDPOINT: 'https://files.example.com',
   };
 
   it('boots cleanly in production mode with strong unique secrets', () => {
@@ -178,6 +182,26 @@ describe('Environment Configuration - Production Boot Guard (Phase 9 - C5)', () 
 
     expect(() => loadEnv(weakEnv)).toThrow('Production boot guard failed');
     expect(() => loadEnv(weakEnv)).toThrow('minioadmin');
+  });
+
+  it('refuses to boot in production with insecure cookies, http CORS or an http storage address', () => {
+    expect(() => loadEnv({ ...prodBaseEnv, COOKIE_SECURE: 'false' })).toThrow('COOKIE_SECURE');
+    expect(() => loadEnv({ ...prodBaseEnv, TRUST_PROXY: 'false' })).toThrow('TRUST_PROXY');
+    expect(() => loadEnv({ ...prodBaseEnv, CORS_ORIGIN: 'http://app.example.com' })).toThrow('CORS_ORIGIN');
+    expect(() => loadEnv({ ...prodBaseEnv, S3_PUBLIC_ENDPOINT: 'http://localhost:9000' })).toThrow(
+      'S3_PUBLIC_ENDPOINT'
+    );
+  });
+
+  it('enforces the guard in production even when ENFORCE_PRODUCTION_BOOT_GUARD is not set', () => {
+    const { ENFORCE_PRODUCTION_BOOT_GUARD: _unused, ...withoutFlag } = prodBaseEnv;
+    expect(() => loadEnv({ ...withoutFlag, S3_ACCESS_KEY: 'minioadmin', S3_SECRET_KEY: 'minioadmin' })).toThrow(
+      'Production boot guard failed'
+    );
+    // ...unless the local-stack escape hatch is set
+    expect(() =>
+      loadEnv({ ...withoutFlag, ALLOW_DEV_DEFAULTS: 'true', S3_ACCESS_KEY: 'minioadmin', S3_SECRET_KEY: 'minioadmin' })
+    ).not.toThrow();
   });
 
   it('refuses to boot in production when INTERNAL_API_TOKEN is weak or placeholder', () => {
@@ -229,6 +253,8 @@ describe('Environment Configuration - Load Test Rate Limit Guard (Phase 10B)', (
     DATABASE_URL: 'postgresql://prod_user:StrongProdPass123!@db.prod.internal:5432/resumatch',
     JWT_SECRET: 'super-strong-production-jwt-secret-9876543210123456789',
     INTERNAL_API_TOKEN: 'super-strong-production-internal-token-987654321',
+    // These tests are about rate limits, not the production boot guard
+    ALLOW_DEV_DEFAULTS: 'true',
   };
 
   it('defaults RATE_LIMIT_MULTIPLIER to 1 and LOADTEST_ALLOW to false', () => {

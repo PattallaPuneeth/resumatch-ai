@@ -196,6 +196,21 @@ export function validateProductionBootGuard(
     errors.push('JWT_SECRET is weak, placeholder, or < 32 characters');
   }
 
+  // Browser-facing settings that must be real and secure on a public host
+  if (!envData.COOKIE_SECURE) {
+    errors.push('COOKIE_SECURE must be true (session cookies must be HTTPS-only)');
+  }
+  if (!envData.TRUST_PROXY) {
+    errors.push('TRUST_PROXY must be true behind the hosting proxy (otherwise rate limits see one IP)');
+  }
+  const corsOrigins = envData.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
+  if (corsOrigins.length === 0 || corsOrigins.some((o) => !o.startsWith('https://'))) {
+    errors.push('CORS_ORIGIN must list only https:// origins');
+  }
+  if (!envData.S3_PUBLIC_ENDPOINT.startsWith('https://')) {
+    errors.push('S3_PUBLIC_ENDPOINT must be an https:// address (browsers upload to it directly)');
+  }
+
   if (errors.length > 0) {
     throw new Error(`Production boot guard failed:\n- ${errors.join('\n- ')}`);
   }
@@ -228,10 +243,9 @@ export function loadEnv(overrideEnv?: Record<string, string | undefined>): Env {
     );
   }
 
-  // If strict boot guard is explicitly requested or running in strict production, validate secrets
-  if (envData.ENFORCE_PRODUCTION_BOOT_GUARD) {
-    validateProductionBootGuard(envData);
-  }
+  // Runs when explicitly requested and also by default in production (it returns at once
+  // otherwise). Set ALLOW_DEV_DEFAULTS=true only for a local production-mode stack.
+  validateProductionBootGuard(envData);
 
   return envData;
 }

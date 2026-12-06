@@ -137,6 +137,8 @@ services:
       MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-resumes}
       ML_SERVICE_URL: http://ml:8000
       JWT_SECRET: ${JWT_SECRET}
+      # Local stack only: lets production mode boot with dev defaults. Never set on a public host.
+      ALLOW_DEV_DEFAULTS: ${ALLOW_DEV_DEFAULTS:-true}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}
@@ -242,6 +244,9 @@ services:
       # Set OCR_QUEUE_ENABLED=true together with `--profile ocr-worker` to move scanned-PDF OCR
       # to ml-ocr-worker. Off by default: this worker then runs OCR inline as before.
       OCR_QUEUE_ENABLED: ${OCR_QUEUE_ENABLED:-false}
+      # One OpenMP thread per Tesseract process. Without it each OCR process spins on every core and
+      # two concurrent scans on 4 vCPUs stall for minutes (docs/PERFORMANCE.md, Finding 2).
+      OMP_THREAD_LIMIT: "1"
       # 0 = torch default; see ml/config.py torch_num_threads
       TORCH_NUM_THREADS: ${TORCH_NUM_THREADS:-0}
       S3_REGION: us-east-1
@@ -304,11 +309,11 @@ services:
     environment:
       HOSTNAME: "0.0.0.0"
       NEXT_PUBLIC_API_URL: http://localhost:4000
+      # Allow the browser to upload to the storage address the backend signs URLs for (CSP)
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
     ports:
       - "127.0.0.1:3000:3000"
     user: "1000:1000"
-      # Allow the browser to upload to the storage address the backend signs URLs for (CSP)
-      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
     cap_drop:
       - ALL
     security_opt:
