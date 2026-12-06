@@ -251,14 +251,14 @@ export function ResumeUpload({ onUploadSuccess, className }: ResumeUploadProps) 
       {isUploading && (
         <div className="mt-4 p-4 rounded-md bg-slate-50 border border-border space-y-4" data-testid="upload-progress-container">
           <div aria-live="polite" className="sr-only">
-            {uploadStatus === 'uploading' ? `Uploading ${uploadProgress ?? 0} percent` : 'Processing and queuing parse'}
+            {uploadStatus === 'uploading' ? `Uploading ${uploadProgress ?? 0} percent` : 'Upload finished, getting your resume ready'}
           </div>
 
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin text-primary" />
               <span className="font-semibold text-foreground">
-                {uploadStatus === 'uploading' ? `Uploading ${uploadProgress ?? 0}%` : 'Finalizing & queuing parse...'}
+                {uploadStatus === 'uploading' ? `Uploading ${uploadProgress ?? 0}%` : 'Upload finished, getting your resume ready...'}
               </span>
             </div>
             {uploadStatus === 'uploading' && (
@@ -319,7 +319,7 @@ export function ResumeUpload({ onUploadSuccess, className }: ResumeUploadProps) 
           <CheckCircle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
           <div>
             <span className="font-semibold block">Resume successfully uploaded</span>
-            <span>Your document has been sent to the worker queue. Processing starts automatically.</span>
+            <span>We are reading it now. This usually takes a few seconds (scanned PDFs can take longer). The status in your list changes to Parsed when it is ready.</span>
           </div>
         </div>
       )}
