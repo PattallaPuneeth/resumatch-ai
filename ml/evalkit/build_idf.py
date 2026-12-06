@@ -15,6 +15,7 @@ import hashlib
 import json
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 from ml.scoring.units import DATA, table_digest, term_set
 
@@ -47,7 +48,7 @@ def collect(csvs: list[str], dirs: list[str]) -> dict[str, str]:
     return docs
 
 
-def build(docs: dict[str, str], version: str) -> dict:
+def build(docs: dict[str, str], version: str) -> dict[str, Any]:
     df: Counter[str] = Counter()
     for text in docs.values():
         uni, bi = term_set(text)

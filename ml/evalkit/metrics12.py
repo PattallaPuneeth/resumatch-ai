@@ -6,6 +6,7 @@ import hashlib
 import random
 from collections import Counter
 from collections.abc import Sequence
+from typing import Any
 
 BANDS = ("No Fit", "Potential Fit", "Good Fit")
 LABEL_MAP = {
@@ -70,7 +71,7 @@ def summarize(
     ranges: Sequence[tuple[int, int] | None] | None = None,
     tiers: Sequence[str] | None = None,
     confidence: Sequence[str | None] | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """`pred` is the observed band as an int, or None when the engine gave no verdict."""
     n = len(truth)
     if n == 0 or n != len(pred):
@@ -82,7 +83,7 @@ def summarize(
     for t, p in zip(truth, pred, strict=True):
         confusion[t][3 if p is None else p] += 1
     flags = [p is not None and t == p for t, p in zip(truth, pred, strict=True)]
-    out: dict = {
+    out: dict[str, Any] = {
         "n": n,
         "correct": correct,
         "wrong": wrong,
@@ -118,7 +119,7 @@ def summarize(
     return out
 
 
-def passes_gate(summary: dict) -> dict[str, bool]:
+def passes_gate(summary: dict[str, Any]) -> dict[str, bool]:
     """The acceptance gate in docs/ITEM12_ACCURACY_DESIGN.md section 2."""
     return {
         "accuracy >= 58% and lower CI >= 52%": summary["accuracy"] >= 0.58

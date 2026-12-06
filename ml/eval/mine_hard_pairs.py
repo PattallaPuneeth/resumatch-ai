@@ -4,7 +4,7 @@ Hard-pair mining for human labeling.
 Scores the kaggle_domain set (tune + test) and the extended set with the production eval path
 (`ml.eval.runner.process_eval_pair`, disk-cached), ranks pairs by how informative a human label
 would be, and writes a CSV labeling sheet. The human labels are meant for refitting only the
-45/75 band thresholds, so hardness favours pairs near those edges and pairs where the model's
+40/70 band thresholds, so hardness favours pairs near those edges and pairs where the model's
 band and the auto label disagree.
 
 No LLM calls and no database: everything runs on files.
@@ -42,7 +42,7 @@ KAGGLE_DIR = Path("ml/eval/datasets/kaggle_domain")
 EXTENDED_DIR = Path("test-data/extended_dataset")
 DEFAULT_OUTPUT = Path("ml/eval/labeling/hard_pairs_to_label.csv")
 
-# A score this close to 45 or 75 could flip band under a small threshold change.
+# A score this close to 40 or 70 could flip band under a small threshold change.
 EDGE_WINDOW = 7.0
 EXCERPT_CHARS = 600
 EXTENDED_FIELD = "Extended (tech)"

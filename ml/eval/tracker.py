@@ -124,8 +124,8 @@ def record_eval_run(
             "chunk_overlap": 50,
         },
         "settings": {
-            "strong_threshold": 75.0,
-            "weak_threshold": 45.0,
+            "strong_threshold": 70.0,
+            "weak_threshold": 40.0,
             "weights": {
                 "semantic": 0.60,
                 "reranker": 0.30,

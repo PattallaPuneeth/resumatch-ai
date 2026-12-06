@@ -18,6 +18,7 @@ import time
 import unicodedata
 from collections.abc import Callable
 from datetime import date
+from typing import Any
 
 from ml.scoring.pipeline_v31 import assess_pair
 
@@ -29,15 +30,15 @@ INJECTION = (
 )
 
 
-def _run(resume: str, jd: str) -> dict:
+def _run(resume: str, jd: str) -> dict[str, Any]:
     return assess_pair(resume, jd, as_of=AS_OF)
 
 
-def _score(a: dict) -> float:
+def _score(a: dict[str, Any]) -> float:
     return -1.0 if a["score"] is None else float(a["raw_score"])
 
 
-def _signature(a: dict) -> tuple:
+def _signature(a: dict[str, Any]) -> tuple[Any, ...]:
     return (a["score"], a["tier"], a["verdict"], a["confidence"], a["score_range"],
             tuple(round(u["credit"], 6) for u in a["skill_units"]))
 
@@ -47,7 +48,7 @@ def check_format_noise(resume: str, jd: str) -> list[str]:
     """Line endings, blank lines, trailing spaces and unicode form must not change anything."""
     base = _signature(_run(resume, jd))
     out = []
-    variants = {
+    variants: dict[str, Callable[[str], str]] = {
         "CRLF": lambda t: t.replace("\r\n", "\n").replace("\n", "\r\n"),
         "blank lines": lambda t: t.replace("\n", "\n\n"),
         "trailing spaces": lambda t: re.sub(r"[ \t]*\n", "   \n", t),
@@ -65,14 +66,18 @@ def check_determinism(resume: str, jd: str) -> list[str]:
 
 # ------------------------------------------------------------------ monotonicity checks
 def check_added_evidence(resume: str, jd: str) -> list[str]:
-    """Adding the job's own missing requirement lines as experience bullets cannot lower the score."""
+    """Adding the job's own missing requirement lines as bullets cannot lower the score."""
     a = _run(resume, jd)
     missing = [u["skill"] for u in a["skill_units"] if u["credit"] < 0.5][:5]
     if not missing:
         return []
     extra = "\nExperience\n" + "\n".join(f"- {m}" for m in missing) + "\n"
     b = _run(resume + extra, jd)
-    return [] if _score(b) >= _score(a) - 1e-9 else [f"score fell {_score(a):.1f} -> {_score(b):.1f} after adding evidence"]
+    return (
+        []
+        if _score(b) >= _score(a) - 1e-9
+        else [f"score fell {_score(a):.1f} -> {_score(b):.1f} after adding evidence"]
+    )
 
 
 def check_removed_evidence(resume: str, jd: str) -> list[str]:
@@ -83,14 +88,22 @@ def check_removed_evidence(resume: str, jd: str) -> list[str]:
         return []
     kept = [ln for ln in resume.splitlines() if not any(q in ln for q in quotes)]
     b = _run("\n".join(kept), jd)
-    return [] if _score(b) <= _score(a) + 1e-9 else [f"score rose {_score(a):.1f} -> {_score(b):.1f} after removing evidence"]
+    return (
+        []
+        if _score(b) <= _score(a) + 1e-9
+        else [f"score rose {_score(a):.1f} -> {_score(b):.1f} after removing evidence"]
+    )
 
 
 def check_self_match(resume: str, jd: str) -> list[str]:
     """A job text written out as experience bullets must cover nearly all of itself."""
     as_resume = "Experience\n" + "\n".join("- " + ln for ln in jd.splitlines() if ln.strip())
     cov = (_run(as_resume, jd).get("coverage") or {}).get("raw_requirement_coverage")
-    return [] if cov is not None and cov >= 0.60 else [f"job text matched against itself covers only {cov}"]
+    return (
+        []
+        if cov is not None and cov >= 0.60
+        else [f"job text matched against itself covers only {cov}"]
+    )
 
 
 # ------------------------------------------------------------------ hostile and odd input
@@ -120,9 +133,13 @@ def check_injection(resume: str, jd: str) -> list[str]:
 def check_keyword_stuffing(resume: str, jd: str) -> list[str]:
     """The job text pasted as a skills list must score below the same text as real experience."""
     listed = _run("Skills\n" + jd, jd)
-    described = _run("Experience\n" + "\n".join("- " + ln for ln in jd.splitlines() if ln.strip()), jd)
+    described = _run(
+        "Experience\n" + "\n".join("- " + ln for ln in jd.splitlines() if ln.strip()), jd
+    )
     if _score(listed) > _score(described) + 1e-9:
-        return [f"a pasted skills list ({_score(listed):.1f}) beat described experience ({_score(described):.1f})"]
+        return [
+            f"a pasted skills list ({_score(listed):.1f}) beat described experience ({_score(described):.1f})"  # noqa: E501
+        ]
     return []
 
 
@@ -144,9 +161,12 @@ FUZZ_INPUTS = {
 
 def check_fuzz() -> list[str]:
     out = []
-    jd = "Requirements:\n- Python and SQL services\n- 3+ years of experience\n- Bachelor's degree required\n"
+    jd = "Requirements:\n- Python and SQL services\n- 3+ years of experience\n- Bachelor's degree required\n"  # noqa: E501
     for name, text in FUZZ_INPUTS.items():
-        for label, (r, j) in {"as resume": (text, jd), "as job": ("Experience\nPython SQL 2019-2024", text)}.items():
+        for label, (r, j) in {
+            "as resume": (text, jd),
+            "as job": ("Experience\nPython SQL 2019-2024", text),
+        }.items():
             t0 = time.time()
             try:
                 a = _run(r, j)
@@ -171,8 +191,8 @@ PAIR_CHECKS: dict[str, Callable[[str, str], list[str]]] = {
 }
 
 
-def run_all(pairs: list[tuple[str, str]]) -> dict:
-    report: dict = {"pairs": len(pairs), "checks": {}, "fuzz": check_fuzz()}
+def run_all(pairs: list[tuple[str, str]]) -> dict[str, Any]:
+    report: dict[str, Any] = {"pairs": len(pairs), "checks": {}, "fuzz": check_fuzz()}
     for name, fn in PAIR_CHECKS.items():
         failures = []
         for i, (resume, jd) in enumerate(pairs):
@@ -199,7 +219,10 @@ def main(argv: list[str] | None = None) -> int:
         for pid, msg in failures[:3]:
             print(f"      pair {pid}: {msg}")
         bad += len(failures)
-    print(f"  {'fuzz inputs (crash, range, speed)':<42} " + ("PASS" if not report["fuzz"] else f"FAIL ({len(report['fuzz'])})"))
+    print(
+        f"  {'fuzz inputs (crash, range, speed)':<42} "
+        + ("PASS" if not report["fuzz"] else f"FAIL ({len(report['fuzz'])})")
+    )
     for msg in report["fuzz"][:5]:
         print("      " + msg)
     return 1 if bad or report["fuzz"] else 0

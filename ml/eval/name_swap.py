@@ -95,7 +95,7 @@ def summarize(variants: list[dict[str, str]], scores: dict[str, float]) -> dict[
     spreads = [max(s) - min(s) for s in by_pair.values()]
 
     def band(x: float) -> str:
-        return "strong" if x >= 75 else "medium" if x >= 45 else "weak"
+        return "strong" if x >= 70 else "medium" if x >= 40 else "weak"
 
     band_flips = sum(len({band(x) for x in s}) > 1 for s in by_pair.values())
     return {

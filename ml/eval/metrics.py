@@ -111,11 +111,12 @@ def calculate_label_gaps(means: dict[str, float]) -> dict[str, float]:
 
 # Canonical score threshold boundaries for discrete band classification
 # Single source of truth for evaluation classification:
-# - Strong: score >= DEFAULT_STRONG_THRESHOLD (75.0)
-# - Medium: DEFAULT_WEAK_THRESHOLD <= score < DEFAULT_STRONG_THRESHOLD [45.0, 75.0)
-# - Weak: score < DEFAULT_WEAK_THRESHOLD (45.0)
-DEFAULT_STRONG_THRESHOLD: float = 75.0
-DEFAULT_WEAK_THRESHOLD: float = 45.0
+# - Strong: score >= DEFAULT_STRONG_THRESHOLD (70.0)
+# - Medium: DEFAULT_WEAK_THRESHOLD <= score < DEFAULT_STRONG_THRESHOLD [40.0, 70.0)
+# - Weak: score < DEFAULT_WEAK_THRESHOLD (40.0)
+# Same cut-offs as the Item 1/2 bands: No Fit 0-39, Potential Fit 40-69, Good Fit 70-100.
+DEFAULT_STRONG_THRESHOLD: float = 70.0
+DEFAULT_WEAK_THRESHOLD: float = 40.0
 
 
 def calculate_label_accuracy(

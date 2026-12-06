@@ -22,6 +22,7 @@ import json
 import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 
 from ml.evalkit import metrics12 as M
 
@@ -47,7 +48,8 @@ def engine_digest() -> str:
     return h.hexdigest()
 
 
-def load_rows(path: Path) -> list[dict]:
+def load_rows(path: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]]
     if path.suffix.lower() == ".xlsx":
         try:
             import openpyxl
@@ -63,10 +65,14 @@ def load_rows(path: Path) -> list[dict]:
             rows = list(csv.DictReader(fh))
     need = {"resume_text", "job_description_text", "label"}
     if not rows or not need <= set(rows[0]):
-        raise SystemExit(f"input needs columns {sorted(need)}; found {sorted(rows[0]) if rows else []}")
+        raise SystemExit(
+            f"input needs columns {sorted(need)}; found {sorted(rows[0]) if rows else []}"
+        )
     for i, r in enumerate(rows):
         r["_y"] = M.label_to_int(r["label"])
-        r["_job"] = r.get("job_id") or hashlib.sha256(r["job_description_text"].encode()).hexdigest()
+        r["_job"] = (
+            r.get("job_id") or hashlib.sha256(r["job_description_text"].encode()).hexdigest()
+        )
         r["_id"] = r.get("pair_id") or str(i + 1)
         r["_split"] = (r.get("split") or "").strip().lower()
     unsplit = [r for r in rows if not r["_split"]]
@@ -75,7 +81,9 @@ def load_rows(path: Path) -> list[dict]:
     return rows
 
 
-def run_pairs(rows: list[dict], curve=None, matcher=None) -> list[dict]:
+def run_pairs(
+    rows: list[dict[str, Any]], curve: Any = None, matcher: Any = None
+) -> list[dict[str, Any]]:
     from ml.scoring.pipeline_v31 import assess_pair
 
     out = []
@@ -87,18 +95,20 @@ def run_pairs(rows: list[dict], curve=None, matcher=None) -> list[dict]:
     return out
 
 
-def make_llm_matcher(cap: int):
+def make_llm_matcher(cap: int) -> Any:
     """OpenRouter meaning matcher with a hard call cap; None when no key is configured."""
     from ml.scoring.llm_client import OpenRouterClient
     from ml.scoring.llm_match import MatchCache, make_matcher
 
     client = OpenRouterClient.from_env(cap=cap)
     if client is None:
-        raise SystemExit("--llm needs OPENROUTER_API_KEY in the environment (.env is not read here)")
+        raise SystemExit(
+            "--llm needs OPENROUTER_API_KEY in the environment (.env is not read here)"
+        )
     return make_matcher(client, MatchCache(OUT_DIR / "llm_cache")), client
 
 
-def summarize_run(rows: list[dict], results: list[dict]) -> dict:
+def summarize_run(rows: list[dict[str, Any]], results: list[dict[str, Any]]) -> dict[str, Any]:
     pred, ranges, tiers, conf = [], [], [], []
     for a in results:
         answered = a["tier"] in ("Firm", "Tentative") and a["verdict"] is not None
@@ -110,16 +120,38 @@ def summarize_run(rows: list[dict], results: list[dict]) -> dict:
     return M.summarize([r["_y"] for r in rows], pred, ranges, tiers, conf)
 
 
-def write_pairs(path: Path, rows: list[dict], results: list[dict]) -> None:
+def write_pairs(path: Path, rows: list[dict[str, Any]], results: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["pair_id", "split", "label", "tier", "verdict", "score", "range", "confidence",
-                    "raw_coverage"])
+        w.writerow(
+            [
+                "pair_id",
+                "split",
+                "label",
+                "tier",
+                "verdict",
+                "score",
+                "range",
+                "confidence",
+                "raw_coverage",
+            ]
+        )
         for r, a in zip(rows, results, strict=True):
             cov = (a.get("coverage") or {}).get("raw_requirement_coverage")
-            w.writerow([r["_id"], r["_split"], r["label"], a["tier"], a["verdict"], a["score"],
-                        a["score_range"], a["confidence"], cov])
+            w.writerow(
+                [
+                    r["_id"],
+                    r["_split"],
+                    r["label"],
+                    a["tier"],
+                    a["verdict"],
+                    a["score"],
+                    a["score_range"],
+                    a["confidence"],
+                    cov,
+                ]
+            )
 
 
 def cmd_evaluate(args: argparse.Namespace) -> int:
@@ -132,10 +164,14 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         if args.split != "test":
             raise SystemExit("--final only runs on --split test")
         log = json.loads(LOCK_LOG.read_text()) if LOCK_LOG.exists() else []
-        if any(e["input_sha256"] == in_sha and e["engine_digest"] == digest for e in log) \
-                and not args.allow_repeat:
-            raise SystemExit("this test set was already scored with this exact engine; "
-                             "change the engine or pass --allow-repeat (the repeat is logged)")
+        if (
+            any(e["input_sha256"] == in_sha and e["engine_digest"] == digest for e in log)
+            and not args.allow_repeat
+        ):
+            raise SystemExit(
+                "this test set was already scored with this exact engine; "
+                "change the engine or pass --allow-repeat (the repeat is logged)"
+            )
     matcher, client = (None, None)
     if args.llm:
         matcher, client = make_llm_matcher(args.llm_cap)
@@ -153,23 +189,34 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     (OUT_DIR / f"{name}_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     if args.final:
         log = json.loads(LOCK_LOG.read_text()) if LOCK_LOG.exists() else []
-        log.append({"at": datetime.now(UTC).isoformat(), "input_sha256": in_sha,
-                    "engine_digest": digest, "repeat": any(e["input_sha256"] == in_sha for e in log),
-                    "accuracy": summary["accuracy"], "n": summary["n"]})
+        log.append(
+            {
+                "at": datetime.now(UTC).isoformat(),
+                "input_sha256": in_sha,
+                "engine_digest": digest,
+                "repeat": any(e["input_sha256"] == in_sha for e in log),
+                "accuracy": summary["accuracy"],
+                "n": summary["n"],
+            }
+        )
         LOCK_LOG.write_text(json.dumps(log, indent=2), encoding="utf-8")
     print_summary(summary)
     return 0
 
 
-def print_summary(s: dict) -> None:
+def print_summary(s: dict[str, Any]) -> None:
     lo, hi = s["accuracy_ci95"]
     print(f"n={s['n']}  correct={s['correct']}  wrong={s['wrong']}  no verdict={s['no_verdict']}")
-    print(f"accuracy {s['accuracy']:.1%} (95% CI {lo:.1%}-{hi:.1%}); majority baseline "
-          f"{s['majority_baseline']:.1%}")
+    print(
+        f"accuracy {s['accuracy']:.1%} (95% CI {lo:.1%}-{hi:.1%}); majority baseline "
+        f"{s['majority_baseline']:.1%}"
+    )
     if s["accuracy_when_answered"] is not None:
-        print(f"when it answers: {s['accuracy_when_answered']:.1%}; fit-vs-not {s['binary_fit_vs_not']:.1%}; "
-              f"within one band {s['within_one_band']:.1%}; opposite-extreme errors "
-              f"{s['opposite_extreme_errors']:.1%}")
+        print(
+            f"when it answers: {s['accuracy_when_answered']:.1%}; fit-vs-not {s['binary_fit_vs_not']:.1%}; "  # noqa: E501
+            f"within one band {s['within_one_band']:.1%}; opposite-extreme errors "
+            f"{s['opposite_extreme_errors']:.1%}"
+        )
     if "label_inside_band_range" in s:
         print(f"label inside the shown band range: {s['label_inside_band_range']:.1%}")
     print("rows = your label, cols = No Fit / Potential Fit / Good Fit / no verdict")
@@ -192,7 +239,9 @@ def cmd_fit_curve(args: argparse.Namespace) -> int:
     if len(rows) < 100:
         raise SystemExit(f"fitting needs at least 100 tune pairs; found {len(rows)}")
     base = run_pairs(rows, curve=C.load())  # coverage does not depend on the curve
-    cov = [float(a["coverage"]["raw_requirement_coverage"]) if a.get("coverage") else 0.0 for a in base]
+    cov = [
+        float(a["coverage"]["raw_requirement_coverage"]) if a.get("coverage") else 0.0 for a in base
+    ]
     jobs = sorted({r["_job"] for r in rows})
     fold_of = {j: i % 5 for i, j in enumerate(jobs)}
     pred: list[tuple[int, int | None]] = []
@@ -205,22 +254,29 @@ def cmd_fit_curve(args: argparse.Namespace) -> int:
             pred.append((i, M.band_to_int(a["verdict"])))
     pred_sorted = [p for _, p in sorted(pred, key=lambda t: t[0])]
     cv = M.summarize([r["_y"] for r in rows], pred_sorted)
-    placeholder = M.summarize([r["_y"] for r in rows],
-                              [M.band_to_int(a["verdict"]) for a in base])
+    placeholder = M.summarize([r["_y"] for r in rows], [M.band_to_int(a["verdict"]) for a in base])
     print(f"tune pairs: {len(rows)}")
-    print(f"placeholder curve: accuracy {placeholder['accuracy']:.1%} "
-          f"(CI {placeholder['accuracy_ci95'][0]:.1%}-{placeholder['accuracy_ci95'][1]:.1%})")
-    print(f"fitted, 5-fold by job: accuracy {cv['accuracy']:.1%} "
-          f"(CI {cv['accuracy_ci95'][0]:.1%}-{cv['accuracy_ci95'][1]:.1%})")
-    final = C.fit([(c, r["_y"]) for c, r in zip(cov, rows, strict=True)],
-                  version=f"fitted-{date.today().isoformat()}-n{len(rows)}")
+    print(
+        f"placeholder curve: accuracy {placeholder['accuracy']:.1%} "
+        f"(CI {placeholder['accuracy_ci95'][0]:.1%}-{placeholder['accuracy_ci95'][1]:.1%})"
+    )
+    print(
+        f"fitted, 5-fold by job: accuracy {cv['accuracy']:.1%} "
+        f"(CI {cv['accuracy_ci95'][0]:.1%}-{cv['accuracy_ci95'][1]:.1%})"
+    )
+    final = C.fit(
+        [(c, r["_y"]) for c, r in zip(cov, rows, strict=True)],
+        version=f"fitted-{date.today().isoformat()}-n{len(rows)}",
+    )
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     cand = OUT_DIR / "coverage_curve_candidate.json"
     cand.write_text(json.dumps(C.to_dict(final), indent=2), encoding="utf-8")
     print(f"candidate curve written to {cand}")
     if args.install:
         if cv["accuracy"] < placeholder["accuracy"]:
-            raise SystemExit("not installed: the fitted curve is not better than the placeholder in CV")
+            raise SystemExit(
+                "not installed: the fitted curve is not better than the placeholder in CV"
+            )
         C.DEFAULT_PATH.write_text(json.dumps(C.to_dict(final), indent=2), encoding="utf-8")
         print(f"installed to {C.DEFAULT_PATH}")
     return 0
@@ -242,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
     fc.add_argument("--install", action="store_true")
     fc.set_defaults(fn=cmd_fit_curve)
     args = ap.parse_args(argv)
-    return args.fn(args)
+    return int(args.fn(args))
 
 
 if __name__ == "__main__":

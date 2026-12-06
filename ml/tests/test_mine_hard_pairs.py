@@ -27,22 +27,22 @@ def _cand(
 
 
 def test_band_for_score_matches_metric_thresholds() -> None:
-    assert band_for_score(44.99) == "weak"
-    assert band_for_score(45.0) == "medium"
-    assert band_for_score(74.99) == "medium"
-    assert band_for_score(75.0) == "strong"
+    assert band_for_score(39.99) == "weak"
+    assert band_for_score(40.0) == "medium"
+    assert band_for_score(69.99) == "medium"
+    assert band_for_score(70.0) == "strong"
 
 
 def test_hardness_components() -> None:
-    at_edge = compute_hardness(_cand("a", 45.0, "medium"))
+    at_edge = compute_hardness(_cand("a", 40.0, "medium"))
     assert at_edge.near_edge and at_edge.edge_distance == 0.0
     assert at_edge.band_disagreement == 0 and at_edge.score == 1.0
 
     outside_window = compute_hardness(_cand("b", 30.0, "weak"))
     assert not outside_window.near_edge and outside_window.score == 0.0
 
-    # Model strong, auto label weak: two bands apart, 3 points above the 75 edge.
-    contradiction = compute_hardness(_cand("c", 78.0, "weak"))
+    # Model strong, auto label weak: two bands apart, 3 points above the 70 edge.
+    contradiction = compute_hardness(_cand("c", 73.0, "weak"))
     assert contradiction.band_disagreement == 2
     assert contradiction.score == round(2 + (1 - 3 / 7), 6)
 
@@ -52,14 +52,14 @@ def test_known_noise_pair_ranks_first_even_when_far_from_edges() -> None:
     h = compute_hardness(noise)
     assert h.known_noise and h.score == 4.0
 
-    pool = [noise] + [_cand(f"r{i}", 75.0 + i * 0.1, "weak") for i in range(10)]
+    pool = [noise] + [_cand(f"r{i}", 70.0 + i * 0.1, "weak") for i in range(10)]
     picked = select_hard_pairs(pool, n=3, extended_quota=0)
     assert "R0118.txt" in {c.resume for c, _ in picked}
 
 
 def test_selection_balances_fields_and_respects_extended_quota() -> None:
-    pool = [_cand(f"{f}_{i}", 45.0 + i, "medium", field=f) for f in FIELDS for i in range(20)] + [
-        _cand(f"ext_{i}", 75.0 - i, "strong", field=EXTENDED_FIELD) for i in range(20)
+    pool = [_cand(f"{f}_{i}", 40.0 + i, "medium", field=f) for f in FIELDS for i in range(20)] + [
+        _cand(f"ext_{i}", 70.0 - i, "strong", field=EXTENDED_FIELD) for i in range(20)
     ]
     picked = select_hard_pairs(pool, n=50, extended_quota=8)
 
@@ -71,12 +71,12 @@ def test_selection_balances_fields_and_respects_extended_quota() -> None:
     assert all(counts[f] == 7 for f in FIELDS)
     # Within a field the closest-to-edge pairs win.
     acct = sorted(c.model_score for c, _ in picked if c.field == "ACCOUNTANT")
-    assert acct == [45.0 + i for i in range(7)]
+    assert acct == [40.0 + i for i in range(7)]
 
 
 def test_short_field_slots_are_refilled_from_other_fields() -> None:
-    pool = [_cand("only_one", 46.0, field="Banking")] + [
-        _cand(f"acc_{i}", 45.0 + i * 0.5, field="ACCOUNTANT") for i in range(30)
+    pool = [_cand("only_one", 41.0, field="Banking")] + [
+        _cand(f"acc_{i}", 40.0 + i * 0.5, field="ACCOUNTANT") for i in range(30)
     ]
     picked = select_hard_pairs(pool, n=10, extended_quota=8)
     assert len(picked) == 10

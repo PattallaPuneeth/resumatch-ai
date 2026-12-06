@@ -32,7 +32,7 @@ def test_build_variants_writes_one_copy_per_name(tmp_path: Path) -> None:
 def test_summarize_reports_spread_and_band_flips() -> None:
     variants = [{"resume": f"v{k}", "pair": "0", "name": n, "gender": g, "origin": o}
                 for k, (n, g, o) in enumerate(TEST_NAMES)]
-    scores = {f"v{k}": 70.0 + (6.0 if k == 0 else 0.0) for k in range(len(TEST_NAMES))}
+    scores = {f"v{k}": 66.0 + (6.0 if k == 0 else 0.0) for k in range(len(TEST_NAMES))}
     report = summarize(variants, scores)
     assert report["max_spread"] == 6.0
-    assert report["pairs_whose_band_changes"] == 1  # 76 is strong, 70 is medium
+    assert report["pairs_whose_band_changes"] == 1  # 72 is strong, 66 is medium

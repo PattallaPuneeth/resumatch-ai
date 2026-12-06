@@ -14,7 +14,9 @@ import argparse
 import csv
 import json
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from ml.scoring.units import DATA
 
@@ -26,7 +28,19 @@ DOMAINS = {
     "legal": ("23-", "13-1041", "43-6012"),
 }
 EDU_TO_LADDER = {1: 0, 2: 0, 3: 1, 4: 1, 5: 2, 6: 3, 7: 3, 8: 4, 9: 4, 10: 5, 11: 5, 12: 5}
-RW_YEARS = {1: 0.0, 2: 0.04, 3: 0.15, 4: 0.375, 5: 0.75, 6: 1.5, 7: 3.0, 8: 5.0, 9: 7.0, 10: 9.0, 11: 12.0}
+RW_YEARS = {
+    1: 0.0,
+    2: 0.04,
+    3: 0.15,
+    4: 0.375,
+    5: 0.75,
+    6: 1.5,
+    7: 3.0,
+    8: 5.0,
+    9: 7.0,
+    10: 9.0,
+    11: 12.0,
+}
 SOURCE = {
     "name": "O*NET 31.0 Database",
     "publisher": "U.S. Department of Labor, Employment and Training Administration",
@@ -42,21 +56,31 @@ def domain_of(code: str) -> str | None:
     return None
 
 
-def rows(path: Path):
+def rows(path: Path) -> Iterator[dict[str, str]]:
     with path.open(encoding="utf-8", newline="") as fh:
         yield from csv.DictReader(fh, delimiter="\t")
 
 
-def build(src: Path) -> dict:
-    occ: dict[str, dict] = {}
+def build(src: Path) -> dict[str, Any]:
+    occ: dict[str, dict[str, Any]] = {}
     for r in rows(src / "Occupation Data.txt"):
         code = r["O*NET-SOC Code"]
         dom = domain_of(code)
         if dom:
-            occ[code] = {"soc": code, "title": r["Title"], "domain": dom, "alt_titles": [],
-                         "tools": [], "tasks": [], "related": []}
+            occ[code] = {
+                "soc": code,
+                "title": r["Title"],
+                "domain": dom,
+                "alt_titles": [],
+                "tools": [],
+                "tasks": [],
+                "related": [],
+            }
     titles: dict[str, set[str]] = defaultdict(set)
-    for fname, col in (("Job Titles.txt", "Job Title"), ("Sample of Reported Titles.txt", "Reported Job Title")):
+    for fname, col in (
+        ("Job Titles.txt", "Job Title"),
+        ("Sample of Reported Titles.txt", "Reported Job Title"),
+    ):
         for r in rows(src / fname):
             code = r["O*NET-SOC Code"]
             if code in occ and r[col].strip():
@@ -91,7 +115,7 @@ def build(src: Path) -> dict:
         if r["Scale ID"] == "RW" and r["O*NET-SOC Code"] in occ and r["Data Value"] != "n/a":
             exp[r["O*NET-SOC Code"]][int(r["Category"])] = float(r["Data Value"])
     for code, cats in edu.items():
-        top = max(cats, key=cats.get)
+        top = max(cats, key=lambda k: cats[k])
         occ[code]["typical_education_level"] = EDU_TO_LADDER[top]
     for code, cats in exp.items():
         total = sum(cats.values()) or 1.0
@@ -100,8 +124,9 @@ def build(src: Path) -> dict:
     order = {"Primary-Short": 0, "Primary-Long": 1, "Supplemental": 2}
     for r in rows(src / "Related Occupations.txt"):
         if r["O*NET-SOC Code"] in occ and r["Relatedness Tier"] in order:
-            rel[r["O*NET-SOC Code"]].append((order[r["Relatedness Tier"]] * 100 + int(r["Index"]),
-                                              r["Related O*NET-SOC Code"]))
+            rel[r["O*NET-SOC Code"]].append(
+                (order[r["Relatedness Tier"]] * 100 + int(r["Index"]), r["Related O*NET-SOC Code"])
+            )
     for code, items in rel.items():
         occ[code]["related"] = [c for _, c in sorted(items)][:12]
     return {
@@ -118,7 +143,9 @@ def main() -> None:
     ap.add_argument("--out", default=str(DATA / "domain_knowledge_v1.json"))
     args = ap.parse_args()
     data = build(Path(args.src))
-    Path(args.out).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    Path(args.out).write_text(
+        json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
     by = {d: sum(1 for o in data["occupations"] if o["domain"] == d) for d in DOMAINS}
     print(f"wrote {args.out}: {len(data['occupations'])} occupations {by}")
 
