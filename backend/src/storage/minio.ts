@@ -1,18 +1,9 @@
-import * as Minio from 'minio';
-import { env } from '../config/env.js';
-
-export const minioClient = new Minio.Client({
-  endPoint: env.MINIO_ENDPOINT,
-  port: env.MINIO_PORT,
-  useSSL: env.MINIO_USE_SSL,
-  accessKey: env.MINIO_ACCESS_KEY,
-  secretKey: env.MINIO_SECRET_KEY,
-});
-
 import { checkS3Health } from './s3.js';
 
 export { checkS3Health };
 
+// Health probe for object storage. The `minio` npm package was removed (it was unused and carried
+// open stream-json advisories); all storage access goes through the S3 client in ./s3.ts.
 export async function checkMinioHealth(): Promise<{ status: 'healthy' | 'unhealthy'; latencyMs: number; error?: string }> {
   return checkS3Health();
 }

@@ -7,7 +7,7 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 ## A. Repo and CI
 - [x] `.gitattributes` exists; `backend/dist/` is not tracked; scratch and dataset folders are not tracked
 - [x] Frontend fixes committed (`2bdb0c6`)
-- [ ] Commit the ML/scoring work (separate commits, not mixed with infra)
+- [x] ML/scoring work committed in separate commits (2026-12-06); working tree clean
 - [ ] Push and get CI green on `main` (owner decides when)
 - [x] Backend tests with the CI database (`scripts/ci-local.ps1 -BackendOnly`): 27 files, 472 tests pass (2026-12-06)
 
@@ -37,7 +37,7 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 - [x] Frontend and backend `npm audit fix` applied; frontend production audit is clean
 - [x] minio advisory IDs filled in `docs/SECURITY.md`
 - [ ] Decide on SEC-05 (CSP `unsafe-inline`), or move to nonces
-- [ ] `minio` package upgrade (breaking change) when convenient
+- [x] `minio` package removed (it was unused and carried open advisories); backend production audit is 0; 472 backend tests pass
 - [ ] Rebuild images on current base images and re-run Trivy; update Python packages (`urllib3`, `wheel`, `pip`, `starlette`, `transformers`, `Pillow`)
 - [ ] Private network only for ML, Postgres, Redis, MinIO; only frontend and API are public
 - [ ] HTTPS, HSTS (already set in production), strict CORS to the real domain
