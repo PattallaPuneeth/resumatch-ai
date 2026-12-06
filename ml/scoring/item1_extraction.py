@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from typing import Literal
+from typing import Any, Literal
 
 from ml.scoring.item1 import calculate_score
 
@@ -82,7 +82,7 @@ PREFERRED_CUE = re.compile(
 NOT_MANDATORY = re.compile(r"\bnot mandatory\b", re.I)
 BULLET = re.compile(r"^\s*(?:[-*•‣▪]|\d+[.)])\s*")
 SECTION_LIST = re.compile(
-    r"\b(?:skills?|technologies|technical stack|tooling|competenc\w*|tools|expertise|proficienc\w*)\b",
+    r"\b(?:skills?|technologies|technical stack|tooling|competenc\w*|tools|expertise|proficienc\w*)\b",  # noqa: E501
     re.I,
 )
 SECTION_EXPERIENCE = re.compile(
@@ -177,21 +177,23 @@ def _requirements(jd_text: str) -> dict[str, Cue]:
             for _, _start, _ in _all_hits(skill, line):
                 if line_cue in {"Required", "Preferred"}:
                     explicit_cues.setdefault(skill, set()).add(line_cue)
-                    found[skill] = (
-                        "Unlabelled"
-                        if len(explicit_cues[skill]) > 1
-                        else line_cue
-                    )
+                    found[skill] = "Unlabelled" if len(explicit_cues[skill]) > 1 else line_cue
                 elif skill not in found:
                     found[skill] = "Unlabelled"
         offset += len(line)
     return found
 
 
-def _resume_context(text: str, start: int) -> str:
+_Status = Literal["Direct", "Possible", "Not evidenced"]
+_Context = Literal["experience", "skills_list", "other", "missing"]
+
+
+def _resume_context(text: str, start: int) -> _Context:
     line_start = text.rfind("\n", 0, start) + 1
-    prior_lines = [ln for ln in text[:line_start].splitlines() if ln.strip()]  # blank lines add no context
-    mode = "other"
+    prior_lines = [
+        ln for ln in text[:line_start].splitlines() if ln.strip()
+    ]  # blank lines add no context
+    mode: _Context = "other"
     for line in prior_lines[-20:]:
         clean = line.strip()
         if not clean:
@@ -204,14 +206,12 @@ def _resume_context(text: str, start: int) -> str:
     return mode
 
 
-def _evidence_credit(text: str, hit: tuple[str, int, int]) -> tuple[float, str, str]:
+def _evidence_credit(text: str, hit: tuple[str, int, int]) -> tuple[float, _Status, _Context]:
     exact, start, end = hit
     context = _resume_context(text, start)
     tokens = list(re.finditer(r"\b[\w+#.]+\b", text))
     hit_indices = [
-        index
-        for index, token in enumerate(tokens)
-        if token.start() < end and start < token.end()
+        index for index, token in enumerate(tokens) if token.start() < end and start < token.end()
     ]
     if hit_indices:
         first, last = hit_indices[0], hit_indices[-1]
@@ -226,7 +226,7 @@ def _evidence_credit(text: str, hit: tuple[str, int, int]) -> tuple[float, str, 
     return 1.0, "Direct", context
 
 
-def assess_software_it_skills(resume_text: str, jd_text: str) -> dict:
+def assess_software_it_skills(resume_text: str, jd_text: str) -> dict[str, Any]:
     """Return catalogued IT skill units, exact evidence spans, and skill-only score.
 
     This bounded result must not be presented as a complete Item 1 verdict; years,
@@ -270,9 +270,7 @@ def assess_software_it_skills(resume_text: str, jd_text: str) -> dict:
     units = units[:25]
     required_units = [unit for unit in units if unit.cue == "Required"]
     list_only_required = [
-        unit
-        for unit in required_units
-        if unit.credit > 0 and unit.context == "skills_list"
+        unit for unit in required_units if unit.credit > 0 and unit.context == "skills_list"
     ]
     has_role_or_project_evidence = any(
         unit.credit > 0 and unit.context == "experience" for unit in required_units

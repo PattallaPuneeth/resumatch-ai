@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 
 F = Fraction
 MAX_KNOTS = 6
@@ -54,7 +55,7 @@ def validate(knots: Sequence[tuple[Fraction, Fraction]]) -> None:
         raise ValueError("knot y values must lie in [0,1]")
 
 
-def from_dict(data: dict) -> Curve:
+def from_dict(data: dict[str, Any]) -> Curve:
     knots = tuple((F(str(x)), F(str(y))) for x, y in data["knots"])
     validate(knots)
     return Curve(str(data["version"]), bool(data["fitted"]), knots)
@@ -106,7 +107,7 @@ def fit(pairs: Sequence[tuple[float, int]], *, version: str = "fit") -> Curve:
     return Curve(version, True, tuple(knots))
 
 
-def to_dict(curve: Curve) -> dict:
+def to_dict(curve: Curve) -> dict[str, Any]:
     return {
         "version": curve.version,
         "fitted": curve.fitted,

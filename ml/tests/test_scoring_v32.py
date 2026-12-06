@@ -57,6 +57,7 @@ def test_injected_today_controls_all_date_math() -> None:
 
     assert res_2022.resume.effective_years == pytest.approx(2.0, abs=0.1)
     assert res_2026.resume.effective_years == pytest.approx(6.0, abs=0.1)
+    assert res_2022.delta is not None and res_2026.delta is not None
     assert res_2022.delta > res_2026.delta
 
 

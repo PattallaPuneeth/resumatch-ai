@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from ml.scoring.item1_extraction import (
     NOT_MANDATORY,
@@ -43,7 +44,7 @@ STOP = frozenset(
     "part day one two three plus great good best like looking seeking opportunity environment "
     "business responsible responsibilities qualifications duties general related relevant "
     "excellent proven demonstrated understanding minimum least strongly highly "
-    "hands-on hand hands preferably applicant applicants fresher freshers vacancy vacancies urgent expertise proficiency proficient capabilities capability comfortable either "
+    "hands-on hand hands preferably applicant applicants fresher freshers vacancy vacancies urgent expertise proficiency proficient capabilities capability comfortable either "  # noqa: E501
     "similar principles prior previous progressive solid familiarity exposure abilities advanced "
     "complex clear based perform performing support supporting ensure various multiple "
     "independently effectively written oral verbal and/or e.g i.e".split()
@@ -68,19 +69,34 @@ _SOFT_LINE = re.compile(
     r"critical thinking|attention to detail|detail[- ]oriented|self[- ]motivated|self[- ]starter|"
     r"work independently|time management|organi[sz]ational skills|multi-?task\w*|fast[- ]paced|"
     r"leadership skills|positive attitude|work ethic|"
-    r"ability to (?:learn|adapt|identify|resolve|prioriti[sz]e|work (?:under|independently|well)))\b",
+    r"ability to (?:learn|adapt|identify|resolve|prioriti[sz]e|work (?:under|independently|well)))\b",  # noqa: E501
     re.I,
 )
 _OR_LIST = re.compile(
     r"(?<![\w/])([a-z0-9_#+.]+(?:\s*,\s*[a-z0-9_#+.]+)*)\s*,?\s*(?:or|and/or)\s+([a-z0-9_#+.]+)"
 )
 _SECTION_KEYWORDS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("skip", re.compile(r"about (?:us|the company)|who we are|company overview|benefits|perks|"
-                        r"what we offer|why join|equal opportunity|how to apply", re.I)),
+    (
+        "skip",
+        re.compile(
+            r"about (?:us|the company)|who we are|company overview|benefits|perks|"
+            r"what we offer|why join|equal opportunity|how to apply",
+            re.I,
+        ),
+    ),
     ("preferred", re.compile(r"preferred|nice to have|bonus|desirable|good to have|a plus", re.I)),
-    ("required", re.compile(r"requirements?|qualifications?|must have|required|what you.?ll need|"
-                            r"you have|what we.?re looking for|skills|minimum", re.I)),
-    ("duties", re.compile(r"responsibilit|duties|what you.?ll do|you will|the role|day to day", re.I)),
+    (
+        "required",
+        re.compile(
+            r"requirements?|qualifications?|must have|required|what you.?ll need|"
+            r"you have|what we.?re looking for|skills|minimum",
+            re.I,
+        ),
+    ),
+    (
+        "duties",
+        re.compile(r"responsibilit|duties|what you.?ll do|you will|the role|day to day", re.I),
+    ),
 )
 _HEADING_PREFIX = re.compile(
     r"^\s*(?P<h>(?:basic|minimum|preferred|key|required|additional|core)?\s*"
@@ -109,7 +125,7 @@ _HEADING_SENTENCE = re.compile(
 )
 _GLUE_END = re.compile(r"(?<=[a-z0-9)])\.(?=[A-Z][a-z]{2,})")  # "growth.Due to" with no space
 _ROLE_CUE = re.compile(
-    r"\b(?:must|required|requirements?|responsible|responsibilit\w*|years? of|experience (?:with|in|using)"
+    r"\b(?:must|required|requirements?|responsible|responsibilit\w*|years? of|experience (?:with|in|using)"  # noqa: E501
     r"|proficien\w*|knowledge of|degree|certif\w*|licen[cs]e|hiring|seeking|looking for)\b",
     re.I,
 )
@@ -191,7 +207,20 @@ def _stem(word: str) -> str:
     # "ServiceNow" and similar pairs
     if "_" in word or word in _alias_tables()[2]:
         return word
-    for suf in ("ations", "ation", "ings", "ing", "ments", "ment", "ers", "er", "ies", "es", "ed", "s"):
+    for suf in (
+        "ations",
+        "ation",
+        "ings",
+        "ing",
+        "ments",
+        "ment",
+        "ers",
+        "er",
+        "ies",
+        "es",
+        "ed",
+        "s",
+    ):
         if len(word) > len(suf) + 3 and word.endswith(suf):
             word = word[: -len(suf)] + ("y" if suf == "ies" else "")
             break
@@ -334,11 +363,15 @@ def segment(jd_text: str, idf: IdfTable | None = None) -> Segmentation:
             start = base + off
             marker = _MARKER.match(piece)
             marked_heading = piece.lstrip().startswith("#")
-            piece = piece[marker.end() :]
-            start += marker.end()
+            marker_end = marker.end() if marker else 0
+            piece = piece[marker_end:]
+            start += marker_end
             piece = piece.rstrip().removesuffix("**").rstrip()
-            bold_only = bool(re.fullmatch(r"[^*]+", piece)) and raw.strip().startswith("**") \
+            bold_only = (
+                bool(re.fullmatch(r"[^*]+", piece))
+                and raw.strip().startswith("**")
                 and raw.strip().endswith("**")
+            )
             meta = _META.match(piece)
             head = _HEADING_PREFIX.match(piece)
             body = piece
@@ -352,7 +385,9 @@ def segment(jd_text: str, idf: IdfTable | None = None) -> Segmentation:
                 body = piece[head.end() :]
                 start += head.end()
             elif len(piece.split()) <= 12 and _HEADING_SENTENCE.search(piece):
-                section = _section_of(piece)  # "Required qualifications to be successful in this role"
+                section = _section_of(
+                    piece
+                )  # "Required qualifications to be successful in this role"
                 continue
             elif len(piece.split()) <= 6 and (
                 piece.strip().endswith(":") or piece.isupper() or marked_heading or bold_only
@@ -377,8 +412,10 @@ def segment(jd_text: str, idf: IdfTable | None = None) -> Segmentation:
                     continue
                 body = body[:cut].rstrip(" ,;:-")
             unigrams, bigrams = term_set(body)
-            if _SOFT_LINE.search(body) and len(body.split()) <= 16 and not any(
-                u in _stem_to_canon() for u in unigrams
+            if (
+                _SOFT_LINE.search(body)
+                and len(body.split()) <= 16
+                and not any(u in _stem_to_canon() for u in unigrams)
             ):
                 soft.append(body.strip())
                 continue
@@ -392,20 +429,24 @@ def segment(jd_text: str, idf: IdfTable | None = None) -> Segmentation:
                     and not (" " in t and any(tok in members for tok in t.split()))
                 )
             )
-            # a single-skill bullet ("SQL", "Experience with SAP") counts only if its one term is rare
+            # a single-skill bullet ("SQL", "Experience with SAP") counts only if its one term is rare  # noqa: E501
             if len(unigrams) < 2 and not (
                 len(unigrams) == 1 and idf.idf(next(iter(unigrams))) >= 2.5
             ):
                 continue
-            mass = sum(idf.idf(t) for t in terms) + sum(
-                max(idf.idf(m) for m in g) for g in groups
-            )
+            mass = sum(idf.idf(t) for t in terms) + sum(max(idf.idf(m) for m in g) for g in groups)
             lead = len(body) - len(body.lstrip())
             s0 = start + lead
             units.append(
                 Unit(
-                    "", body.strip(), s0, s0 + len(body.strip()), _cue_for(body, section),
-                    terms, mass, groups,
+                    "",
+                    body.strip(),
+                    s0,
+                    s0 + len(body.strip()),
+                    _cue_for(body, section),
+                    terms,
+                    mass,
+                    groups,
                 )
             )
     ordered = sorted(enumerate(units), key=lambda p: (p[1].cue != "Required", p[0]))
@@ -437,7 +478,6 @@ class UnitResult:
     hits: tuple[Hit, ...]
     missing: tuple[str, ...]
     high_credit: Fraction | None = None
-
 
 
 @dataclass
@@ -473,7 +513,9 @@ def _surface_regex(term: str) -> re.Pattern[str]:
     if " " in term:
         first, second = term.split(" ", 1)
         return re.compile(
-            r"(?<![A-Za-z0-9])" + _forms(first, canon_to_surfaces) + r"\W+(?:\w+\W+){0,2}?"
+            r"(?<![A-Za-z0-9])"
+            + _forms(first, canon_to_surfaces)
+            + r"\W+(?:\w+\W+){0,2}?"
             + _forms(second, canon_to_surfaces),
             re.I,
         )
@@ -511,7 +553,9 @@ def _implications() -> dict[str, list[tuple[re.Pattern[str], float]]]:
     table: dict[str, list[tuple[re.Pattern[str], float]]] = {}
     for row in json.loads(path.read_text(encoding="utf-8"))["rows"]:
         trigger = re.compile(
-            r"(?<![A-Za-z0-9+#])(?:" + "|".join(re.escape(t) for t in row["when"]) + r")(?![A-Za-z0-9+#])",
+            r"(?<![A-Za-z0-9+#])(?:"
+            + "|".join(re.escape(t) for t in row["when"])
+            + r")(?![A-Za-z0-9+#])",
             re.I,
         )
         for implied in row["implies"]:
@@ -547,7 +591,9 @@ def _siblings() -> dict[str, list[tuple[re.Pattern[str], float]]]:
             siblings = [s for s in members if s != m]
             if siblings:
                 pattern = re.compile(
-                    r"(?<![A-Za-z0-9+#])(?:" + "|".join(re.escape(s) for s in siblings) + r")(?![A-Za-z0-9+#])",
+                    r"(?<![A-Za-z0-9+#])(?:"
+                    + "|".join(re.escape(s) for s in siblings)
+                    + r")(?![A-Za-z0-9+#])",
                     re.I,
                 )
                 toks = content_tokens(normalize(m))
@@ -616,8 +662,14 @@ def score_units(
             subst = _sibling_hit(index, m_term)
             if subst is not None:
                 high_num += idf.idf(m_term) * subst
-        high_credit = min(F(1), F(str(round(high_num / den, 6)))) if (den > 0 and high_num > num) else None
-        results.append(UnitResult(unit, min(F(1), credit), tuple(hits), tuple(missing), high_credit=high_credit))
+        high_credit = (
+            min(F(1), F(str(round(high_num / den, 6)))) if (den > 0 and high_num > num) else None
+        )
+        results.append(
+            UnitResult(
+                unit, min(F(1), credit), tuple(hits), tuple(missing), high_credit=high_credit
+            )
+        )
     _apply_stuffing_guard(results, idf)
     return results
 
@@ -636,7 +688,9 @@ def _apply_stuffing_guard(results: list[UnitResult], idf: IdfTable) -> None:
         if r.unit.cue == "Required" and r.hits and all(h.context == "skills_list" for h in r.hits):
             mass = sum(idf.idf(t) for t in r.unit.terms) or 1.0
             num = sum(idf.idf(h.term) * 0.5 for h in r.hits)
-            results[i] = UnitResult(r.unit, min(F(1), F(str(round(num / mass, 6)))), r.hits, r.missing)
+            results[i] = UnitResult(
+                r.unit, min(F(1), F(str(round(num / mass, 6)))), r.hits, r.missing
+            )
 
 
 def coverage(results: list[UnitResult]) -> Fraction:
@@ -649,10 +703,10 @@ def coverage(results: list[UnitResult]) -> Fraction:
     return num / den if den else F(0)
 
 
-def skill_like_spans(results: list[UnitResult], index: ResumeIndex) -> list[dict]:
+def skill_like_spans(results: list[UnitResult], index: ResumeIndex) -> list[dict[str, Any]]:
     """Every occurrence of an evidenced rare term, for the years-relevance check."""
     idf = load_idf()
-    spans: list[dict] = []
+    spans: list[dict[str, Any]] = []
     seen: set[str] = set()
     for r in results:
         for h in r.hits:
@@ -666,8 +720,13 @@ def skill_like_spans(results: list[UnitResult], index: ResumeIndex) -> list[dict
                 if n >= 25:
                     break
                 spans.append(
-                    {"status": "Direct", "context": _resume_context(index.text, m.start()),
-                     "start": m.start(), "end": m.end(), "skill": h.term}
+                    {
+                        "status": "Direct",
+                        "context": _resume_context(index.text, m.start()),
+                        "start": m.start(),
+                        "end": m.end(),
+                        "skill": h.term,
+                    }
                 )
     return spans
 
@@ -682,16 +741,18 @@ CONTEXT_WEIGHTS_PATH = DATA / "context_weights_v1.json"
 
 @dataclass(frozen=True)
 class ContextCfg:
-    section_priors: dict[str, float] = field(default_factory=lambda: {
-        "experience": 0.85,
-        "projects": 0.75,
-        "certifications": 0.60,
-        "summary": 0.45,
-        "education": 0.40,
-        "skills": 0.35,
-        "skills_list": 0.35,
-        "other": 0.50,
-    })
+    section_priors: dict[str, float] = field(
+        default_factory=lambda: {
+            "experience": 0.85,
+            "projects": 0.75,
+            "certifications": 0.60,
+            "summary": 0.45,
+            "education": 0.40,
+            "skills": 0.35,
+            "skills_list": 0.35,
+            "other": 0.50,
+        }
+    )
     bonus_action: float = 0.10
     bonus_quantified: float = 0.08
     bonus_ownership: float = 0.06
@@ -840,7 +901,9 @@ def unit_evidence(
     return best_ev
 
 
-def apply_generic_cap(units: list[RequirementUnit], max_frac: float = 0.15) -> list[RequirementUnit]:
+def apply_generic_cap(
+    units: list[RequirementUnit], max_frac: float = 0.15
+) -> list[RequirementUnit]:
     """Ensure generic units never exceed max_frac (default 15%) of total requirement mass."""
     if not units:
         return []
@@ -890,4 +953,3 @@ def shrink(C: float, W: float, prior: float, k: float = 6.0) -> float:
     """Reliability-weighted thin-job shrinkage toward a domain prior."""
     lam = W / (W + k) if (W + k) > 0 else 0.0
     return round(lam * C + (1.0 - lam) * prior, 4)
-

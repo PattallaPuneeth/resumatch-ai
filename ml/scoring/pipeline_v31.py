@@ -29,7 +29,13 @@ _LEVELS = [
     ("senior", 2), ("sr", 2), ("lead", 3), ("principal", 3), ("staff", 3), ("manager", 3),
     ("director", 4), ("head", 4), ("vp", 4),
 ]
-_LEVEL_NAME = {0: "junior", 1: "mid-level", 2: "senior", 3: "lead or manager", 4: "director or above"}
+_LEVEL_NAME = {
+    0: "junior",
+    1: "mid-level",
+    2: "senior",
+    3: "lead or manager",
+    4: "director or above",
+}
 
 
 @lru_cache(maxsize=1)
@@ -78,14 +84,20 @@ def _tip(result: U.UnitResult, idf: U.IdfTable) -> str:
     words = [w.replace("_", " ") for w in (skill_like or others)[:4]]
     list_only = bool(result.hits) and all(h.context == "skills_list" for h in result.hits)
     if result.credit > 0 and list_only and not words:
-        return (f"\"{requirement}\" appears only in a skills list. Show it in a job or project "
-                "bullet with what you did and the result; a list alone earns less credit.")
+        return (
+            f'"{requirement}" appears only in a skills list. Show it in a job or project '
+            "bullet with what you did and the result; a list alone earns less credit."
+        )
     if words:
         shown = ", ".join(words)
-        return (f"The job asks for: \"{requirement}\". Your resume does not show: {shown}. "
-                "If you have this experience, add a bullet that names it and what you achieved.")
-    return (f"The job asks for: \"{requirement}\". If you have this experience, make it clearer in "
-            "a bullet that names it and the result.")
+        return (
+            f'The job asks for: "{requirement}". Your resume does not show: {shown}. '
+            "If you have this experience, add a bullet that names it and what you achieved."
+        )
+    return (
+        f'The job asks for: "{requirement}". If you have this experience, make it clearer in '
+        "a bullet that names it and the result."
+    )
 
 
 def _status(r: U.UnitResult) -> str:
@@ -138,12 +150,15 @@ def assess_pair(
     gates = _jd_gates(jd_text, index.text, years_res.candidate_years, as_of)
     years = None
     if years_res.required_years is not None and years_res.required_years > 0:
+
         def dec(v: Any) -> F | None:
             return None if v is None else F(str(v))
 
         years = YearsInput(
-            dec(years_res.required_years), dec(years_res.candidate_years),
-            dec(years_res.low_years), dec(years_res.high_years),
+            dec(years_res.required_years),
+            dec(years_res.candidate_years),
+            dec(years_res.low_years),
+            dec(years_res.high_years),
         )
     engine_gates = [GateUnit(g.id, g.weight, g.outcome.status, g.mandatory) for g in gates]
     public = _PUBLIC_SECTOR.search(jd_text)
@@ -164,9 +179,11 @@ def assess_pair(
     gate_by_id = {g.id: g for g in gates}
     gaps: list[dict[str, Any]] = []
     for gain in result.gains:
-        if gain.kind == "skill" and _clean(by_id[gain.unit_id].unit.text).lower() == _clean(
-            jd_title_text(jd_text)
-        ).lower():
+        if (
+            gain.kind == "skill"
+            and _clean(by_id[gain.unit_id].unit.text).lower()
+            == _clean(jd_title_text(jd_text)).lower()
+        ):
             continue
         if gain.kind == "skill":
             r = by_id[gain.unit_id]
@@ -174,8 +191,14 @@ def assess_pair(
         else:
             g = gate_by_id[gain.unit_id]
             name, tip = g.label, f"{g.label}: {g.outcome.reason}"
-        gaps.append({"requirement": name, "kind": gain.kind,
-                     "points_if_closed": round(float(gain.points), 1), "tip": tip})
+        gaps.append(
+            {
+                "requirement": name,
+                "kind": gain.kind,
+                "points_if_closed": round(float(gain.points), 1),
+                "tip": tip,
+            }
+        )
 
     listed = {g["requirement"] for g in gaps}
     job_title = _clean(jd_title_text(jd_text)).lower()
@@ -184,48 +207,66 @@ def assess_pair(
         if _clean(r.unit.text).lower() == job_title:
             continue  # the title line is not a requirement to act on
         if name not in listed and _status(r) != "Met" and r.missing:
-            gaps.append({"requirement": name, "kind": "skill", "points_if_closed": 0.0,
-                         "tip": _tip(r, idf)})
+            gaps.append(
+                {"requirement": name, "kind": "skill", "points_if_closed": 0.0, "tip": _tip(r, idf)}
+            )
     gaps.sort(key=lambda g: -g["points_if_closed"])
     gaps = gaps[:12]
 
     unit_rows = []
     for r in results:
         best = max(r.hits, key=lambda h: (h.mult, -h.start), default=None)
-        unit_rows.append({
-            "id": r.unit.id, "skill": r.unit.text[:140], "cue": r.unit.cue,
-            "weight": float(U.CUE_WEIGHT[r.unit.cue]), "credit": round(float(r.credit), 3),
-            "status": _status(r), "evidence": None if best is None else best.quote,
-            "start": None if best is None else best.start,
-            "end": None if best is None else best.end,
-            "context": None if best is None else best.context,
-            "evidence_kind": "meaning" if best is not None and best.term == "meaning match" else "words",
-            "matched_terms": sorted({h.term.replace("_", " ") for h in r.hits})[:12],
-            "missing_terms": sorted(
-                (t.replace("_", " ") for t in r.missing if " " not in t),
-                key=lambda t: -idf.idf(t.replace(" ", "_")),
-            )[:12],
-        })
+        unit_rows.append(
+            {
+                "id": r.unit.id,
+                "skill": r.unit.text[:140],
+                "cue": r.unit.cue,
+                "weight": float(U.CUE_WEIGHT[r.unit.cue]),
+                "credit": round(float(r.credit), 3),
+                "status": _status(r),
+                "evidence": None if best is None else best.quote,
+                "start": None if best is None else best.start,
+                "end": None if best is None else best.end,
+                "context": None if best is None else best.context,
+                "evidence_kind": "meaning"
+                if best is not None and best.term == "meaning match"
+                else "words",
+                "matched_terms": sorted({h.term.replace("_", " ") for h in r.hits})[:12],
+                "missing_terms": sorted(
+                    (t.replace("_", " ") for t in r.missing if " " not in t),
+                    key=lambda t: -idf.idf(t.replace(" ", "_")),
+                )[:12],
+            }
+        )
     fit = roles_mod.role_fit(jd_text, index.text, as_of)
     if fit["relation"] in ("related role", "same field", "different field") and fit["note"]:
         extra = {
             "related role": " Lead with the overlapping work in your summary and first bullets.",
             "same field": " Show the parts of your work that match what this job does.",
             "different field": (
-                " If you are changing fields, put transferable skills, training and certificates for "
+                " If you are changing fields, put transferable skills, training and certificates for "  # noqa: E501
                 "the new field near the top of the resume."
             ),
         }[fit["relation"]]
-        gaps.insert(0, {"requirement": "Role fit", "kind": "role", "points_if_closed": 0.0,
-                        "tip": fit["note"] + extra})
+        gaps.insert(
+            0,
+            {
+                "requirement": "Role fit",
+                "kind": "role",
+                "points_if_closed": 0.0,
+                "tip": fit["note"] + extra,
+            },
+        )
     must_missing = [u["skill"] for u in unit_rows if u["cue"] == "Required" and u["credit"] == 0]
     confirm = [
         {"requirement": g.label, "reason": g.outcome.reason}
-        for g in gates if g.outcome.status in ("Unknown", "Confirm")
+        for g in gates
+        if g.outcome.status in ("Unknown", "Confirm")
     ]
     confirm_only = [
         {"type": key, "text": m.group(0), "start": m.start(), "end": m.end()}
-        for key, pattern in _CONFIRM_ONLY.items() for m in pattern.finditer(jd_text)
+        for key, pattern in _CONFIRM_ONLY.items()
+        for m in pattern.finditer(jd_text)
     ]
     jd_level = _level(jd_text[:600])
     resume_level = _level(index.text[:3000])
@@ -241,35 +282,57 @@ def assess_pair(
         "Licence and degree matching reads only what the resume states; it verifies nothing.",
     ]
     if not curve.fitted:
-        limitations.append("The score curve is a placeholder and is not calibrated on labeled data yet.")
+        limitations.append(
+            "The score curve is a placeholder and is not calibrated on labeled data yet."
+        )
     if index.hidden_text:
-        limitations.append("Invisible characters were found in the resume and removed before scoring.")
+        limitations.append(
+            "Invisible characters were found in the resume and removed before scoring."
+        )
     if matcher_note:
-        limitations.append("Meaning matching was unavailable for this result, so only exact wording "
-                           f"was compared ({matcher_note}).")
+        limitations.append(
+            "Meaning matching was unavailable for this result, so only exact wording "
+            f"was compared ({matcher_note})."
+        )
     if seg.not_evaluated:
-        limitations.append(f"{seg.not_evaluated} lower-priority requirement lines were not evaluated.")
+        limitations.append(
+            f"{seg.not_evaluated} lower-priority requirement lines were not evaluated."
+        )
 
     base: dict[str, Any] = {
         "version": VERSION,
         "engine": {
-            "extraction": extraction, "idf_corpus": idf.version,
-            "coverage_curve": curve.version, "curve_fitted": curve.fitted,
+            "extraction": extraction,
+            "idf_corpus": idf.version,
+            "coverage_curve": curve.version,
+            "curve_fitted": curve.fitted,
         },
         "guidance": "Guidance based on what the resume says. It is not a hiring decision.",
-        "limitations": limitations, "confirm_only": confirm_only, "confirm": confirm, "gaps": gaps,
+        "limitations": limitations,
+        "confirm_only": confirm_only,
+        "confirm": confirm,
+        "gaps": gaps,
         "skill_units": unit_rows,
         "gate_units": [
-            {"id": g.id, "requirement": g.label, "status": g.outcome.status,
-             "reason": g.outcome.reason, "mandatory": g.mandatory, "cue": g.cue}
+            {
+                "id": g.id,
+                "requirement": g.label,
+                "status": g.outcome.status,
+                "reason": g.outcome.reason,
+                "mandatory": g.mandatory,
+                "cue": g.cue,
+            }
             for g in gates
         ],
         "years": {
             "required": None if years_res.required_years is None else str(years_res.required_years),
-            "candidate": None if years_res.candidate_years is None else str(years_res.candidate_years),
+            "candidate": None
+            if years_res.candidate_years is None
+            else str(years_res.candidate_years),
             "low": None if years_res.low_years is None else str(years_res.low_years),
             "high": None if years_res.high_years is None else str(years_res.high_years),
-            "source": years_res.source, "flags": list(years_res.flags),
+            "source": years_res.source,
+            "flags": list(years_res.flags),
         },
         "signals": signals,
         "role_fit": fit,
@@ -278,11 +341,23 @@ def assess_pair(
         "public_sector_cue": public.group(0) if public else None,
     }
     if result.observed is None:
-        return {**base, "state": "ABSTAIN", "tier": result.tier, "score": None, "raw_score": None,
-                "capped_score": None, "verdict": None, "band_range": None, "confidence": "Low",
-                "confidence_reasons": [], "verdict_withheld": True,
-                "withheld_reason": result.withheld_reason, "score_range": None,
-                "components": {}, "coverage": None}
+        return {
+            **base,
+            "state": "ABSTAIN",
+            "tier": result.tier,
+            "score": None,
+            "raw_score": None,
+            "capped_score": None,
+            "verdict": None,
+            "band_range": None,
+            "confidence": "Low",
+            "confidence_reasons": [],
+            "verdict_withheld": True,
+            "withheld_reason": result.withheld_reason,
+            "score_range": None,
+            "components": {},
+            "coverage": None,
+        }
     obs = result.observed
     tier, reasons = result.tier, list(result.confidence_reasons)
     if tier == "Firm" and not curve.fitted:
@@ -305,6 +380,9 @@ def assess_pair(
         "gate_cap": result.gate_cap,
         "components": {k: str(float(v)) for k, v in obs.components.items()},
         "component_points": {k: round(float(v), 1) for k, v in obs.points.items()},
-        "coverage": {"ratio": round(float(result.coverage or 0), 3), "total_units": total,
-                     "raw_requirement_coverage": round(float(U.coverage(results)), 4)},
+        "coverage": {
+            "ratio": round(float(result.coverage or 0), 3),
+            "total_units": total,
+            "raw_requirement_coverage": round(float(U.coverage(results)), 4),
+        },
     }

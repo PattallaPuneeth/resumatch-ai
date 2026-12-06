@@ -83,7 +83,11 @@ def calculate_score(
     )
 
 
-def conditional_range(skills, years, gates) -> tuple[int, int] | None:
+def conditional_range(
+    skills: Sequence[tuple[object, object]],
+    years: tuple[object, object] | None,
+    gates: Sequence[tuple[object, GateStatus, bool]],
+) -> tuple[int, int] | None:
     """Return low/high scores when any gate is unresolved, otherwise None."""
     if not any(s in {"Unknown", "Confirm"} for _, s, _ in gates):
         return None

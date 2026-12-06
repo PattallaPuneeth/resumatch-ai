@@ -69,7 +69,9 @@ def evaluate_education(
     if any(f.status == "in_progress" and f.level >= required_level for f in facts):
         return GateOutcome("Partial", "The required degree is shown as in progress.")
     if vague_equivalent:
-        return GateOutcome("Confirm", "The job accepts 'equivalent' qualifications; please confirm.")
+        return GateOutcome(
+            "Confirm", "The job accepts 'equivalent' qualifications; please confirm."
+        )
     if completed:
         return GateOutcome(
             "Not met", "The highest completed qualification on the resume is below the requirement."
@@ -98,14 +100,18 @@ def evaluate_credential(
             return GateOutcome("Partial", "A lower stage of the same pathway is held.")
         return GateOutcome("Not met", "The stage held is below the stage the job requires.")
     same_place = (
-        req.jurisdiction is None or best.jurisdiction is None or best.jurisdiction == req.jurisdiction
+        req.jurisdiction is None
+        or best.jurisdiction is None
+        or best.jurisdiction == req.jurisdiction
     )
     if same_place:
         return GateOutcome("Met", "Stated on the resume for the required jurisdiction.")
     if recognition == "automatic":
         return GateOutcome("Met", "Held in another jurisdiction that is automatically recognised.")
     if recognition == "administrative_transfer":
-        return GateOutcome("Partial", "Held in another jurisdiction; an administrative transfer applies.")
+        return GateOutcome(
+            "Partial", "Held in another jurisdiction; an administrative transfer applies."
+        )
     if recognition in ("exam_required", "not_recognized"):
         return GateOutcome("Not met", "Held in another jurisdiction and not directly recognised.")
     return GateOutcome("Unknown", "Held in another jurisdiction; recognition is unconfirmed.")
@@ -335,7 +341,7 @@ def evaluate_gates(
                     jd_span=jd_match,
                     resume_span=None,
                     reason_code=f"GATE_UNVERIFIABLE_{entry.id.upper()}",
-                    reason_text=f"Low OCR confidence or extraction limits prevented verifying {entry.label}.",
+                    reason_text=f"Low OCR confidence or extraction limits prevented verifying {entry.label}.",  # noqa: E501
                 )
             )
         else:
@@ -381,4 +387,3 @@ def effective_cap(
     lowest_cap = min(c[0] for c in caps)
     triggers = [reason for cap_val, reason in caps if cap_val == lowest_cap]
     return lowest_cap, triggers
-

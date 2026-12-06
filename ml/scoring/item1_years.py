@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 D = Decimal
 _MONTHS = {
@@ -208,15 +209,23 @@ def _ranges_in_section(
                         num=end_m.group("enum"),
                     )
                 if finish <= start:
-                    if end_m is not None and end_m.group("emonth") is None and start_m.group("smonth") is None:
+                    if (
+                        end_m is not None
+                        and end_m.group("emonth") is None
+                        and start_m.group("smonth") is None
+                    ):
                         finish = date(start.year + 1, 1, 1)
-                    elif end_m is not None and (end_m.group("emonth") is not None or end_m.group("enum") is not None):
+                    elif end_m is not None and (
+                        end_m.group("emonth") is not None or end_m.group("enum") is not None
+                    ):
                         if start.month == 12:
                             finish = date(start.year + 1, 1, 1)
                         else:
                             finish = date(start.year, start.month + 1, 1)
                 if finish > start:
-                    year_only = (start_m.group("smonth") is None and start_m.group("snum") is None) or (
+                    year_only = (
+                        start_m.group("smonth") is None and start_m.group("snum") is None
+                    ) or (
                         end_m is not None
                         and end_m.group("emonth") is None
                         and end_m.group("enum") is None
@@ -302,7 +311,9 @@ def jd_title_text(jd_text: str) -> str:
         first = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
         title = first if len(first.split()) <= 8 else ""
     title = re.sub(r"[*_#]+", " ", title)
-    title = re.split(r"\b(?:location|duration|type|company|salary|department)\b\s*:", title, flags=re.I)[0]
+    title = re.split(
+        r"\b(?:location|duration|type|company|salary|department)\b\s*:", title, flags=re.I
+    )[0]
     return " ".join(title.split())
 
 
@@ -331,7 +342,7 @@ def _role_matches_title(text: str, start: int, end: int, stems: frozenset[str]) 
 
 
 def _role_has_nonlist_skill_evidence(
-    text: str, start: int, end: int, skill_units: Iterable[dict]
+    text: str, start: int, end: int, skill_units: Iterable[dict[str, Any]]
 ) -> bool:
     block = text[start:end]
     _ = block  # evidence is decided by the matched skill spans below
@@ -352,7 +363,7 @@ def _role_has_nonlist_skill_evidence(
 def assess_years(
     resume_text: str,
     jd_text: str,
-    skill_units: Iterable[dict],
+    skill_units: Iterable[dict[str, Any]],
     as_of: date | None = None,
 ) -> TenureResult:
     """Assess V8 years without turning missing dates into a knockout.
@@ -411,7 +422,9 @@ def assess_years(
         for start, finish, _yo in relevant:
             if finish == as_of and (as_of.year - start.year) * 12 + as_of.month - start.month >= 60:
                 min_tenure_date = date(start.year + 5, start.month, min(start.day, 28))
-                effective_evidence = max(last_evidence, min_tenure_date) if last_evidence else min_tenure_date
+                effective_evidence = (
+                    max(last_evidence, min_tenure_date) if last_evidence else min_tenure_date
+                )
                 clamped_end = min(as_of, effective_evidence)
                 if clamped_end < finish:
                     low_intervals.append((start, clamped_end))

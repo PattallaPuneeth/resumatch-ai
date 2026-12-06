@@ -28,10 +28,19 @@ _DROP = frozenset(
     "senior sr junior jr lead principal staff intern trainee apprentice entry level interim "
     "and the of for in to a an with at ii iii iv".split()
 )
-RELATION_RANK = {"same role": 4, "related role": 3, "same field": 2, "different field": 1, "unknown": 0}
+RELATION_RANK = {
+    "same role": 4,
+    "related role": 3,
+    "same field": 2,
+    "different field": 1,
+    "unknown": 0,
+}
 FIELD_LABEL = {
-    "software_it": "software and IT", "healthcare": "healthcare", "skilled_trades": "skilled trades",
-    "accounting_finance": "accounting and finance", "legal": "legal",
+    "software_it": "software and IT",
+    "healthcare": "healthcare",
+    "skilled_trades": "skilled trades",
+    "accounting_finance": "accounting and finance",
+    "legal": "legal",
 }
 
 
@@ -100,13 +109,17 @@ def knowledge() -> tuple[dict[str, Occupation], dict[str, list[str]]]:
     inverted: dict[str, list[str]] = {}
     for o in data["occupations"]:
         sets = tuple(
-            s
-            for s in {_tokens(t, False) for t in [o["title"], *o.get("alt_titles", [])]}
-            if s
+            s for s in {_tokens(t, False) for t in [o["title"], *o.get("alt_titles", [])]} if s
         )
         occ[o["soc"]] = Occupation(
-            o["soc"], o["title"], o["domain"], o.get("job_zone"), o.get("typical_years"),
-            o.get("typical_education_level"), tuple(o.get("related", [])), sets,
+            o["soc"],
+            o["title"],
+            o["domain"],
+            o.get("job_zone"),
+            o.get("typical_years"),
+            o.get("typical_education_level"),
+            tuple(o.get("related", [])),
+            sets,
             _tokens(o["title"], False),
         )
         for tok in {t for s in sets for t in s}:
@@ -137,8 +150,11 @@ def relation(a_soc: str, b_soc: str) -> str:
     a, b = occ[a_soc], occ[b_soc]
     if a_soc[:7] == b_soc[:7]:
         return "same role"
-    if b_soc[:7] in {r[:7] for r in a.related} or a_soc[:7] in {r[:7] for r in b.related} \
-            or a_soc[:6] == b_soc[:6]:
+    if (
+        b_soc[:7] in {r[:7] for r in a.related}
+        or a_soc[:7] in {r[:7] for r in b.related}
+        or a_soc[:6] == b_soc[:6]
+    ):
         return "related role"
     return "same field" if a.domain == b.domain else "different field"
 
@@ -177,7 +193,7 @@ def resume_role_candidates(resume_text: str, as_of: date, limit: int = 4) -> lis
     ranges = []
     for b, e in _experience_sections(text):
         ranges.extend(_ranges_in_section(text, b, e, as_of))
-    for start, finish, _yo, p0, p1 in sorted(ranges, key=lambda r: r[1], reverse=True):
+    for _start, finish, _yo, p0, p1 in sorted(ranges, key=lambda r: r[1], reverse=True):
         li = max(i for i, o in enumerate(offsets) if o <= p0)
         line = lines[li]
         add(text[max(offsets[li], p0 - 80) : p0], finish, 0)  # same line, before the dates
@@ -197,7 +213,11 @@ def role_fit(jd_text: str, resume_text: str, as_of: date) -> dict[str, Any]:
     occ, _ = knowledge()
     base: dict[str, Any] = {
         "source": "O*NET 31.0 Database (U.S. Department of Labor, CC BY 4.0)",
-        "relation": "unknown", "jd_role": None, "resume_role": None, "level": None, "note": None,
+        "relation": "unknown",
+        "jd_role": None,
+        "resume_role": None,
+        "level": None,
+        "note": None,
     }
     if not occ:
         return base
@@ -213,10 +233,17 @@ def role_fit(jd_text: str, resume_text: str, as_of: date) -> dict[str, Any]:
     cands = resume_role_candidates(resume_text, as_of)
     if not cands:
         jd = jd_options[0]
-        base["jd_role"] = {"title": title, "occupation": jd.occupation, "soc": jd.soc,
-                           "field": jd.domain, "confidence": jd.score}
-        base["note"] = (f"The job is a {jd.occupation} role. No recognisable job titles were found "
-                        "on the resume, so role fit is not shown.")
+        base["jd_role"] = {
+            "title": title,
+            "occupation": jd.occupation,
+            "soc": jd.soc,
+            "field": jd.domain,
+            "confidence": jd.score,
+        }
+        base["note"] = (
+            f"The job is a {jd.occupation} role. No recognisable job titles were found "
+            "on the resume, so role fit is not shown."
+        )
         return base
     best_rel, best, jd = "unknown", None, jd_options[0]
     for j in jd_options:
@@ -225,24 +252,41 @@ def role_fit(jd_text: str, resume_text: str, as_of: date) -> dict[str, Any]:
             if RELATION_RANK[rel] > RELATION_RANK[best_rel]:
                 best_rel, best, jd = rel, c, j
     assert best is not None
-    base["jd_role"] = {"title": title, "occupation": jd.occupation, "soc": jd.soc,
-                       "field": jd.domain, "confidence": jd.score}
+    base["jd_role"] = {
+        "title": title,
+        "occupation": jd.occupation,
+        "soc": jd.soc,
+        "field": jd.domain,
+        "confidence": jd.score,
+    }
     base["relation"] = best_rel
-    base["resume_role"] = {"title": best.text, "occupation": best.occupation, "soc": best.soc,
-                           "field": best.domain, "confidence": best.score}
+    base["resume_role"] = {
+        "title": best.text,
+        "occupation": best.occupation,
+        "soc": best.soc,
+        "field": best.domain,
+        "confidence": best.score,
+    }
     jo, ro = occ[jd.soc], occ[best.soc]
     if jo.job_zone and ro.job_zone:
-        base["level"] = {"job_zone": jo.job_zone, "resume_zone": ro.job_zone,
-                         "gap": jo.job_zone - ro.job_zone,
-                         "typical_years_for_job": jo.typical_years}
+        base["level"] = {
+            "job_zone": jo.job_zone,
+            "resume_zone": ro.job_zone,
+            "gap": jo.job_zone - ro.job_zone,
+            "typical_years_for_job": jo.typical_years,
+        }
     mine, theirs = best.text.strip(), jd.occupation
     phrase = {
         "same role": f"Your recent role ({mine}) is the same kind of work as this job ({theirs}).",
         "related role": (f"Your recent role ({mine}) is related to this job's role ({theirs})."),
-        "same field": (f"Your recent role ({mine}) and this job's role ({theirs}) are both in "
-                       f"{FIELD_LABEL[jd.domain]}, but the work differs."),
-        "different field": (f"This job's role ({theirs}) is in {FIELD_LABEL[jd.domain]}; your recent "
-                            f"role ({mine}) is in {FIELD_LABEL[best.domain]}, a different field."),
+        "same field": (
+            f"Your recent role ({mine}) and this job's role ({theirs}) are both in "
+            f"{FIELD_LABEL[jd.domain]}, but the work differs."
+        ),
+        "different field": (
+            f"This job's role ({theirs}) is in {FIELD_LABEL[jd.domain]}; your recent "
+            f"role ({mine}) is in {FIELD_LABEL[best.domain]}, a different field."
+        ),
     }[best_rel]
     base["note"] = phrase
     return base
@@ -251,6 +295,7 @@ def role_fit(jd_text: str, resume_text: str, as_of: date) -> dict[str, Any]:
 # ==============================================================================
 # Scoring v3.2: Seniority & Career Progression Engine
 # ==============================================================================
+
 
 class Level(IntEnum):
     INTERN = 0
@@ -398,7 +443,10 @@ def title_to_level(title: str) -> float | None:
     for lvl, pat in TITLE_RULES:
         if re.search(pat, low):
             return lvl
-    if re.search(r"\b(engineer|developer|analyst|specialist|accountant|auditor|consultant|programmer|designer|coordinator|officer)\b", low):
+    if re.search(
+        r"\b(engineer|developer|analyst|specialist|accountant|auditor|consultant|programmer|designer|coordinator|officer)\b",
+        low,
+    ):
         return DEFAULT_TITLE_LEVEL
     return None
 
@@ -417,7 +465,9 @@ def _union(intervals: list[tuple[date, date]]) -> list[tuple[date, date]]:
     return merged
 
 
-def _subtract(a_intervals: list[tuple[date, date]], b_intervals: list[tuple[date, date]]) -> list[tuple[date, date]]:
+def _subtract(
+    a_intervals: list[tuple[date, date]], b_intervals: list[tuple[date, date]]
+) -> list[tuple[date, date]]:
     if not a_intervals or not b_intervals:
         return a_intervals
     res: list[tuple[date, date]] = []
@@ -483,7 +533,9 @@ def parse_roles(resume_text: str, today: date) -> list[Role]:
             if not ch:
                 continue
             for seg in _title_segments(ch):
-                if title_to_level(seg) is not None or (1 <= len(seg.split()) <= 5 and not re.search(r"^\d", seg)):
+                if title_to_level(seg) is not None or (
+                    1 <= len(seg.split()) <= 5 and not re.search(r"^\d", seg)
+                ):
                     title = seg
                     idx = text.find(seg, max(0, p0 - 150))
                     if idx != -1:
@@ -492,9 +544,20 @@ def parse_roles(resume_text: str, today: date) -> list[Role]:
             if title != "Role":
                 break
 
-        is_intern = bool(re.search(r"\b(intern|internship|trainee|apprentice|fresher)\b", title.lower()))
+        is_intern = bool(
+            re.search(r"\b(intern|internship|trainee|apprentice|fresher)\b", title.lower())
+        )
         span = Span("resume", span_s, span_e, text[span_s:span_e] if span_e <= len(text) else title)
-        roles.append(Role(title=title, company="", start=start_dt, end=end_dt, is_internship=is_intern, title_span=span))
+        roles.append(
+            Role(
+                title=title,
+                company="",
+                start=start_dt,
+                end=end_dt,
+                is_internship=is_intern,
+                title_span=span,
+            )
+        )
     return roles
 
 
@@ -512,7 +575,11 @@ def detect_jd_level(jd_text: str) -> JDLevel:
     # Detect required years near experience
     y_val: float | None = None
     y_j: float | None = None
-    m_yr = re.search(r"(\d+)(?:\s*\+)?(?:\s*-\s*(\d+))?\s*(?:years?|yrs)\b(?:[^\n.]{0,40}?\b(?:experience|exp)\b)?", jd_text, re.I)
+    m_yr = re.search(
+        r"(\d+)(?:\s*\+)?(?:\s*-\s*(\d+))?\s*(?:years?|yrs)\b(?:[^\n.]{0,40}?\b(?:experience|exp)\b)?",
+        jd_text,
+        re.I,
+    )
     if m_yr:
         y1 = float(m_yr.group(1))
         if m_yr.group(2):
@@ -527,7 +594,15 @@ def detect_jd_level(jd_text: str) -> JDLevel:
             y_val = None
 
     # Detect scope verbs
-    own_hits = len(set(re.findall(r"\b(own|architect|define strategy|mentor|roadmap|stakeholder|lead|drive)\b", jd_text, re.I)))
+    own_hits = len(
+        set(
+            re.findall(
+                r"\b(own|architect|define strategy|mentor|roadmap|stakeholder|lead|drive)\b",
+                jd_text,
+                re.I,
+            )
+        )
+    )
     supp_hits = len(set(re.findall(r"\b(assist|support|learn|under guidance)\b", jd_text, re.I)))
     s_j: float | None = None
     if own_hits > 0 or supp_hits > 0:
@@ -549,7 +624,12 @@ def detect_jd_level(jd_text: str) -> JDLevel:
 
     w_sum = sum(w for w, _ in signals)
     computed_lvl = sum(w * s for w, s in signals) / w_sum
-    return JDLevel(level=round(computed_lvl, 2), min_years=y_val, confidence=round(w_sum, 2), evidence=tuple(evidence))
+    return JDLevel(
+        level=round(computed_lvl, 2),
+        min_years=y_val,
+        confidence=round(w_sum, 2),
+        evidence=tuple(evidence),
+    )
 
 
 def detect_resume_level(resume_text: str, today: date) -> ResumeLevel:
@@ -571,7 +651,15 @@ def detect_resume_level(resume_text: str, today: date) -> ResumeLevel:
     t_r = max(title_lvls) if title_lvls else None
 
     # Scope verb score in resume text
-    own_hits = len(set(re.findall(r"\b(designed|architected|built|led|spearheaded|mentored|managed|owned)\b", resume_text, re.I)))
+    own_hits = len(
+        set(
+            re.findall(
+                r"\b(designed|architected|built|led|spearheaded|mentored|managed|owned)\b",
+                resume_text,
+                re.I,
+            )
+        )
+    )
     s_r = min(5.0, 1.0 + 0.5 * own_hits) if own_hits > 0 else None
 
     signals: list[tuple[float, float]] = []
@@ -583,11 +671,18 @@ def detect_resume_level(resume_text: str, today: date) -> ResumeLevel:
         signals.append((0.15, s_r))
 
     if not signals:
-        return ResumeLevel(level=None, effective_years=y_eff, n_roles=len(roles), evidence=tuple(ev_spans))
+        return ResumeLevel(
+            level=None, effective_years=y_eff, n_roles=len(roles), evidence=tuple(ev_spans)
+        )
 
     w_sum = sum(w for w, _ in signals)
     computed_lvl = sum(w * s for w, s in signals) / w_sum
-    return ResumeLevel(level=round(computed_lvl, 2), effective_years=y_eff, n_roles=len(roles), evidence=tuple(ev_spans))
+    return ResumeLevel(
+        level=round(computed_lvl, 2),
+        effective_years=y_eff,
+        n_roles=len(roles),
+        evidence=tuple(ev_spans),
+    )
 
 
 def seniority_multiplier(delta: float | None, params: SeniorityParams) -> tuple[float, int | None]:
@@ -610,10 +705,10 @@ REASONS = {
         "(requires about {jd_years}+ years of ownership-level work); your experience "
         "reads as {res_level_label} (about {res_years:.1f} years across {n_roles} roles)."
     ),
-    "YEARS_SHORTFALL": "The posting asks for {jd_years}+ years; your dated roles total about {res_years:.1f}.",
-    "JD_LEVEL_UNKNOWN": "The posting does not state a clear seniority level, so no seniority adjustment was applied.",
-    "RESUME_LEVEL_UNKNOWN": "We couldn't read dates or titles reliably, so no seniority adjustment was applied.",
-    "OVERQUALIFIED": "Your experience level ({res_level_label}) significantly exceeds the requirements for this {jd_level_label} role.",
+    "YEARS_SHORTFALL": "The posting asks for {jd_years}+ years; your dated roles total about {res_years:.1f}.",  # noqa: E501
+    "JD_LEVEL_UNKNOWN": "The posting does not state a clear seniority level, so no seniority adjustment was applied.",  # noqa: E501
+    "RESUME_LEVEL_UNKNOWN": "We couldn't read dates or titles reliably, so no seniority adjustment was applied.",  # noqa: E501
+    "OVERQUALIFIED": "Your experience level ({res_level_label}) significantly exceeds the requirements for this {jd_level_label} role.",  # noqa: E501
 }
 
 _LABEL_MAP = {
@@ -697,4 +792,3 @@ def assess_seniority(
         reason_codes=tuple(reason_codes),
         feedback=feedback,
     )
-

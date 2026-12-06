@@ -111,7 +111,13 @@ def verify_facts(raw: Any, resume_text: str, jd_text: str) -> VerificationReport
         except (KeyError, TypeError, ValueError):
             report._drop("malformed_fact")
             continue
-        if doc not in docs or kind not in KINDS or not text.strip() or len(text) > 500 or fid in seen:
+        if (
+            doc not in docs
+            or kind not in KINDS
+            or not text.strip()
+            or len(text) > 500
+            or fid in seen
+        ):
             report._drop("invalid_value")
             continue
         seen.add(fid)
@@ -120,7 +126,8 @@ def verify_facts(raw: Any, resume_text: str, jd_text: str) -> VerificationReport
             report.facts.append(VerifiedFact(fid, doc, kind, start, end, text))
             continue
 
-        # Windowed local search (+/- 40 chars) to recover from minor Unicode code-unit/code-point shifts or whitespace shifts
+        # Windowed local search (+/- 40 chars) to recover from minor Unicode
+        # code-unit/code-point shifts or whitespace shifts
         window_start = max(0, start - 40)
         window_end = min(len(source), end + 40)
         window = source[window_start:window_end]
@@ -135,10 +142,11 @@ def verify_facts(raw: Any, resume_text: str, jd_text: str) -> VerificationReport
             )
             continue
 
-        pos = _find_once(source, text)
-        if pos is None:
+        found_pos = _find_once(source, text)
+        if found_pos is None:
             report._drop("text_not_found_or_ambiguous")
             continue
+        pos = found_pos
         match = re.compile(r"\s+".join(re.escape(p) for p in text.split())).match(source, pos)
         end_pos = match.end() if match else pos + len(text)
         report.facts.append(

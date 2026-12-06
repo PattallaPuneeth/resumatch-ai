@@ -97,7 +97,7 @@ class OpenRouterClient:
         }
         headers = {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}
         last = "no attempt"
-        for attempt in range(2):
+        for _attempt in range(2):
             n = self.budget.take()  # raises BudgetExceeded before any request is sent
             try:
                 resp = http.post(ENDPOINT, json=body, headers=headers, timeout=self.timeout)

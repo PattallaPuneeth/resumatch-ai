@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from ml.scoring.item1 import calculate_score, verdict
 from ml.scoring.item1_extraction import assess_software_it_skills
@@ -90,8 +90,8 @@ def _score_for(
     years_value: Decimal | None,
     required_years: Decimal | None,
     gate_units: list[dict[str, Any]],
-    override: str | None = None,
-):
+    override: Literal["Met", "Not met"] | None = None,
+) -> Any:
     skills = [(unit["weight"], unit["credit"]) for unit in skill_units]
     years = None if years_value is None or required_years is None else (years_value, required_years)
     gates = [(unit["weight"], unit["status"], unit["mandatory"]) for unit in gate_units]

@@ -253,14 +253,15 @@ def evaluate(
     gates: Sequence[GateUnit],
     *,
     total_units: int | None = None,
-    flags: Flags = Flags(),
+    flags: Flags | None = None,
     curve: Curve | None = None,
 ) -> Result:
     """Score one resume against one JD. `total_units` = every unit the JD asked for
     (assessable or not); defaults to the units passed in. `curve` maps skill coverage to the
     skill component (design D3); None keeps the identity map used by the golden tests."""
+    flags = flags or Flags()
     if flags.parse_failed or flags.unsupported_script_majority:
-        why = (
+        unreadable_why = (
             "The document could not be read."
             if flags.parse_failed
             else "Most of the text is in a language or script this version cannot assess."
@@ -269,7 +270,7 @@ def evaluate(
             status="insufficient_jd_signal",
             tier="Abstain",
             verdict_withheld=True,
-            withheld_reason=why,
+            withheld_reason=unreadable_why,
         )
     obs = _score(skills, years, gates, curve=curve)
     if obs is None:
@@ -329,7 +330,8 @@ def evaluate(
 
     # Tiers (design D9): Abstain only for hard reasons; Low confidence is shown as Tentative.
     tier: Tier = "Firm" if conf in ("High", "Medium") else "Tentative"
-    withheld, why = False, None
+    withheld = False
+    why: str | None = None
     if flags.public_sector:
         tier, withheld = "Comparison only", True
         why = "Comparison score only; official eligibility is set by the notification terms."
@@ -351,8 +353,10 @@ def evaluate(
                 gains.append(Gain(g.id, "gate", alt.capped - obs.capped))
     gains.sort(key=lambda x: (-x.points, x.unit_id))
 
-    active = [k for k in ("sk", "yr", "ec") if k in obs.components]
-    unknown = [k for k in ("yr", "ec") if k not in obs.components and k in _asked(years, gates)]
+    active: list[str] = [k for k in ("sk", "yr", "ec") if k in obs.components]
+    unknown: list[str] = [
+        k for k in ("yr", "ec") if k not in obs.components and k in _asked(years, gates)
+    ]
     return Result(
         status="scored",
         observed=obs,

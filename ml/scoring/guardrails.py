@@ -9,16 +9,16 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 
 
-class Severity(str, Enum):
+class Severity(StrEnum):
     INFO = "INFO"
     WARNING = "WARNING"
     CRITICAL = "CRITICAL"
 
 
-class Verdict(str, Enum):
+class Verdict(StrEnum):
     ACCEPT = "ACCEPT"
     WARN = "WARN"
     REJECT = "REJECT"
@@ -100,8 +100,30 @@ _STANDARD_ACRONYMS = {
 # Verb ownership ladder: Level 1 (Contributor), Level 2 (Practitioner), Level 3 (Owner/Lead)
 _VERB_LADDER: dict[int, set[str]] = {
     1: {"assisted", "supported", "helped", "contributed", "participated", "aided"},
-    2: {"built", "developed", "implemented", "designed", "created", "wrote", "deployed", "engineered", "improved", "optimized", "refactored"},
-    3: {"led", "owned", "managed", "directed", "architected", "spearheaded", "headed", "founded", "oversaw"},
+    2: {
+        "built",
+        "developed",
+        "implemented",
+        "designed",
+        "created",
+        "wrote",
+        "deployed",
+        "engineered",
+        "improved",
+        "optimized",
+        "refactored",
+    },
+    3: {
+        "led",
+        "owned",
+        "managed",
+        "directed",
+        "architected",
+        "spearheaded",
+        "headed",
+        "founded",
+        "oversaw",
+    },
 }
 _VERB_TO_LEVEL: dict[str, int] = {
     verb: lvl for lvl, verbs in _VERB_LADDER.items() for verb in verbs
@@ -136,7 +158,19 @@ def parse_numeric_claims(text: str) -> list[NumericClaim]:
         elif suf in _SCALE_MULTIPLIERS:
             unit = "count"
             val *= _SCALE_MULTIPLIERS[suf]
-        elif suf in ("ms", "sec", "second", "seconds", "min", "minute", "minutes", "hour", "hours", "day", "days"):
+        elif suf in (
+            "ms",
+            "sec",
+            "second",
+            "seconds",
+            "min",
+            "minute",
+            "minutes",
+            "hour",
+            "hours",
+            "day",
+            "days",
+        ):
             unit = "time"
         else:
             unit = "count"
@@ -158,9 +192,7 @@ class ResumeSuggestionValidator:
         candidate_seniority_history: Sequence[str] | None = None,
         percentage_derived_tol: float = 1.5,
     ) -> None:
-        self.known_skills = {
-            s.strip().lower() for s in (known_candidate_skills or []) if s.strip()
-        }
+        self.known_skills = {s.strip().lower() for s in (known_candidate_skills or []) if s.strip()}
         self.known_seniority = {
             s.strip().lower() for s in (candidate_seniority_history or []) if s.strip()
         }
@@ -230,7 +262,7 @@ class ResumeSuggestionValidator:
                     Violation(
                         kind="NEW_METRIC",
                         token=num_claim.raw,
-                        detail=f"Metric '{num_claim.raw}' ({num_claim.value} {num_claim.unit}) not found in source text and cannot be derived.",
+                        detail=f"Metric '{num_claim.raw}' ({num_claim.value} {num_claim.unit}) not found in source text and cannot be derived.",  # noqa: E501
                         severity=Severity.CRITICAL,
                     )
                 )
@@ -266,7 +298,7 @@ class ResumeSuggestionValidator:
                     Violation(
                         kind="TITLE_INFLATION",
                         token=m.group(0),
-                        detail=f"Seniority claim '{m.group(0)}' not present in candidate's original history.",
+                        detail=f"Seniority claim '{m.group(0)}' not present in candidate's original history.",  # noqa: E501
                         severity=Severity.CRITICAL,
                     )
                 )
@@ -285,7 +317,7 @@ class ResumeSuggestionValidator:
                     Violation(
                         kind="SCOPE_INFLATION",
                         token=sugg_first.group(1),
-                        detail=f"Ownership level jump from Level {orig_lvl} ('{orig_v}') to Level {sugg_lvl} ('{sugg_v}') overstates responsibility.",
+                        detail=f"Ownership level jump from Level {orig_lvl} ('{orig_v}') to Level {sugg_lvl} ('{sugg_v}') overstates responsibility.",  # noqa: E501
                         severity=Severity.CRITICAL,
                     )
                 )
@@ -294,7 +326,7 @@ class ResumeSuggestionValidator:
                     Violation(
                         kind="SCOPE_DRIFT",
                         token=sugg_first.group(1),
-                        detail=f"Ownership level increased from Level {orig_lvl} ('{orig_v}') to Level {sugg_lvl} ('{sugg_v}').",
+                        detail=f"Ownership level increased from Level {orig_lvl} ('{orig_v}') to Level {sugg_lvl} ('{sugg_v}').",  # noqa: E501
                         severity=Severity.WARNING,
                     )
                 )
@@ -302,7 +334,11 @@ class ResumeSuggestionValidator:
         # 5. Tool Containment
         for tok in _PROPER_NOUN_TOOL_PATTERN.findall(suggested_bullet):
             tok_norm = tok.lower()
-            if tok in _STANDARD_ACRONYMS or tok_norm in _ENGLISH_COMMON_WORDS or tok_norm in self.known_skills:
+            if (
+                tok in _STANDARD_ACRONYMS
+                or tok_norm in _ENGLISH_COMMON_WORDS
+                or tok_norm in self.known_skills
+            ):
                 continue
             if not re.search(rf"\b{re.escape(tok)}\b", combined_source, re.IGNORECASE):
                 violations.append(

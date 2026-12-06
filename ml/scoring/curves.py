@@ -31,7 +31,7 @@ def exp_penalty(x: float, k: float) -> float:
     """
     Exponential decay penalty: 1.0 at x=0, decays toward 0.0 as x increases.
     Half-life occurs at x = ln(2) / k.
-    
+
     Args:
         x: Hazard intensity or error ratio (e.g. garbage character ratio, interleave rate).
         k: Steepness decay constant.
@@ -44,7 +44,7 @@ def exp_penalty(x: float, k: float) -> float:
 def saturate(x: float, tau: float) -> float:
     """
     Diminishing-returns curve: 0.0 at x=0, ~0.632 at x=tau, ~0.950 at x=3*tau.
-    
+
     Args:
         x: Input quantity (e.g. evidence count or density).
         tau: Characteristic scale parameter (tau > 0).
@@ -65,12 +65,12 @@ def diminishing_evidence(
     Computes geometric evidence aggregation with diminishing returns.
     Mentions are sorted descending by weight and discounted geometrically by gamma^i.
     The effective weight is then scaled through a bounded saturation curve.
-    
+
     Args:
         ws: Sequence of weights for each evidence occurrence.
         gamma: Geometric discount rate per additional occurrence (default: 0.5).
         lam: Scale factor for the exponential saturation curve (default: 0.8).
-    
+
     Returns:
         Aggregated evidence score in [0.0, 1.0].
     """
@@ -100,11 +100,11 @@ def quantification_curve(
     """
     Computes the content quantification score using a saturation knee with
     mild dampening for excessive numeric clutter.
-    
+
     - Target knee (q*): Full credit (1.0) achieved at q* (e.g. 45% bullets quantified).
     - Saturation zone: Flat 1.0 credit between q* and over_sat_threshold.
     - Clutter penalty: Linear decay if quantification exceeds over_sat_threshold.
-    
+
     Args:
         q: Ratio of quantified bullets to total bullets (in [0.0, 1.0]).
         tau: Exponential curvature rate.
@@ -133,7 +133,7 @@ def must_have_gate(m: float, power: float = 0.60) -> float:
     - M = 0.50 -> G ~ 0.660
     - M = 0.75 -> G ~ 0.841
     - M = 1.00 -> G = 1.000
-    
+
     Args:
         m: Ratio of satisfied must-have skills (in [0.0, 1.0]).
         power: Curvature power parameter (default: 0.60).
@@ -149,10 +149,10 @@ def union_years(spans: Sequence[tuple[date, date]]) -> float:
     """
     Calculates total calendar tenure in years by merging overlapping and
     nested employment date spans (interval union).
-    
+
     Args:
         spans: Sequence of (start_date, end_date) tuples where start_date <= end_date.
-    
+
     Returns:
         Total deduplicated calendar tenure in years (using 365.25 days/year).
     """

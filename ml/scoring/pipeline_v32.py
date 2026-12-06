@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import unicodedata
 from datetime import date
@@ -23,9 +24,12 @@ from ml.scoring import curve as curve_mod
 from ml.scoring import gates as gates_mod
 from ml.scoring import roles as roles_mod
 from ml.scoring import units as U
+from ml.scoring.boilerplate import strip_boilerplate
 from ml.scoring.item1_assessment import _PUBLIC_SECTOR
 from ml.scoring.item1_years import assess_years
 from ml.scoring.pipeline import _alias_regex, _education_hits, _registry
+
+_log = logging.getLogger(__name__)
 
 VERSION = "unified-3.2"
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -82,10 +86,22 @@ def assess_pair(
     parse_failed: bool = False,
     curve: curve_mod.Curve | None = None,
     matcher: Any = None,
+    thin_floor: bool = True,
+    drop_boilerplate: bool = True,
+    credit_override: Any = None,
 ) -> dict[str, Any]:
-    """Score a resume-job pair using the v3.2 deterministic scoring engine."""
+    """Score a resume-job pair using the v3.2 deterministic scoring engine.
+
+    credit_override(units, index) -> {unit_id: (credit, hits)} replaces the word-match credit of those
+    units (it can raise or lower it); used by the evidence-depth + skill-transfer step.
+
+    thin_floor=False lets a thin job post score below 40 (the hybrid pipeline decides what to do
+    with an uncertain case instead of forcing Potential Fit).
+    """
     as_of = as_of or date.today()
     resume_text, jd_text = resume_text or "", jd_text or ""
+    if drop_boilerplate:
+        jd_text = strip_boilerplate(jd_text)
     idf = U.load_idf()
     curve = curve or _curve()
 
@@ -95,8 +111,15 @@ def assess_pair(
     skill_lines = tuple(u for u in seg.units if not _is_gate_line(u.text))
     results = U.score_units(skill_lines, index, idf)
 
+    if credit_override is not None and results:
+        over = credit_override(tuple(r.unit for r in results), index)
+        results = [
+            U.UnitResult(r.unit, min(F(1), over[r.unit.id][0]), over[r.unit.id][1], r.missing)
+            if r.unit.id in over else r
+            for r in results
+        ]
+
     # Optional meaning matching hook
-    extraction, matcher_note = "deterministic", None
     if matcher is not None and results:
         try:
             from ml.scoring import llm_match
@@ -104,14 +127,14 @@ def assess_pair(
             found = matcher(unmet, index)
             if found:
                 results = llm_match.apply_matches(results, found)
-                extraction = "deterministic+llm-match"
-        except Exception as exc:
-            matcher_note = type(exc).__name__
+        except Exception:
+            _log.warning("llm match step failed; using rules only", exc_info=True)
 
     # 2. Build RequirementUnit representations with generic terms check
     generic_terms, idf_thresh, max_generic_frac = U.load_generic_terms()
     req_units: list[U.RequirementUnit] = []
     unit_res_map: dict[str, U.UnitResult] = {}
+    r: U.UnitResult | None
     for r in results:
         unit_res_map[r.unit.id] = r
         u_text_low = r.unit.text.lower()
@@ -191,7 +214,7 @@ def assess_pair(
     extra_caps = [sen_res.cap] if sen_res.cap is not None else []
     cap_outcome = gates_mod.effective_cap(gate_results, extra_caps)
 
-    final_score = raw_score
+    final_score: int = raw_score
     capped_by: list[str] = []
     hard_gate_failed = any(g.status == "FAIL" and g.action == "cap" for g in gate_results)
 
@@ -206,14 +229,18 @@ def assess_pair(
 
     # 10. Thin-JD Safeguard
     thin_jd_triggered = False
-    if len(capped_units) < 4:
+    if thin_floor and len(capped_units) < 4:
         # Forbid No Fit unless a hard gate failed or seniority delta >= 3.0
-        if final_score < 40 and not hard_gate_failed and not (sen_res.delta and sen_res.delta >= 3.0):
+        if (
+            final_score < 40
+            and not hard_gate_failed
+            and not (sen_res.delta and sen_res.delta >= 3.0)
+        ):
             final_score = 40
             thin_jd_triggered = True
 
     # 11. Final Band & Confidence
-    final_band = band_for(final_score)
+    final_band: str = band_for(final_score)
     confidence = "high"
     if len(capped_units) < 4 or thin_jd_triggered:
         confidence = "low"
@@ -229,15 +256,17 @@ def assess_pair(
     jd_unsupported = unsupported_fraction(jd_text)
     worst_unsupported = max(resume_unsupported, jd_unsupported)
 
+    out_score: int | None = final_score
+    out_band: str | None = final_band
     tier = "Firm"
     if bool(public):
         tier = "Comparison only"
-        final_band = None
-        final_score = None
+        out_band = None
+        out_score = None
     elif parse_failed or worst_unsupported >= 0.5 or len(capped_units) == 0:
         tier = "Abstain"
-        final_band = None
-        final_score = None
+        out_band = None
+        out_score = None
     elif not curve.fitted or confidence == "low":
         tier = "Tentative"
 
@@ -253,56 +282,71 @@ def assess_pair(
     }
 
     # Format unit rows and gaps
-    unit_rows = []
+    unit_rows: list[dict[str, Any]] = []
     for u in capped_units:
         r = unit_res_map.get(u.uid)
         best = max(r.hits, key=lambda h: (h.mult, -h.start), default=None) if r else None
         ev = ev_dict.get(u.uid)
         credit_val = round(ev.value, 3) if ev else 0.0
         st = "Met" if credit_val >= 0.70 else "Partial" if credit_val > 0.0 else "Not evidenced"
-        unit_rows.append({
-            "id": u.uid,
-            "skill": u.text[:140],
-            "cue": r.unit.cue if r else "Required",
-            "weight": round(u.weight, 4),
-            "credit": credit_val,
-            "status": st,
-            "evidence": best.quote if best else None,
-            "start": best.start if best else None,
-            "end": best.end if best else None,
-            "context": best.context if best else None,
-            "is_generic": u.is_generic,
-            "matched_terms": sorted({h.term.replace("_", " ") for h in r.hits})[:12] if r else [],
-            "missing_terms": sorted((t.replace("_", " ") for t in r.missing if " " not in t), key=lambda t: -idf.idf(t.replace(" ", "_")))[:12] if r else [],
-        })
+        unit_rows.append(
+            {
+                "id": u.uid,
+                "skill": u.text[:140],
+                "cue": r.unit.cue if r else "Required",
+                "weight": round(u.weight, 4),
+                "credit": credit_val,
+                "status": st,
+                "evidence": best.quote if best else None,
+                "start": best.start if best else None,
+                "end": best.end if best else None,
+                "context": best.context if best else None,
+                "is_generic": u.is_generic,
+                "matched_terms": sorted({h.term.replace("_", " ") for h in r.hits})[:12]
+                if r
+                else [],
+                "missing_terms": sorted(
+                    (t.replace("_", " ") for t in r.missing if " " not in t),
+                    key=lambda t: -idf.idf(t.replace(" ", "_")),
+                )[:12]
+                if r
+                else [],
+            }
+        )
 
     # Format Gaps & Actionable Tips
     gaps: list[dict[str, Any]] = []
     if sen_res.feedback and "SENIORITY_GAP" in sen_res.reason_codes:
-        gaps.append({
-            "requirement": "Seniority and Experience Level",
-            "kind": "seniority",
-            "points_if_closed": 0.0,
-            "tip": sen_res.feedback,
-        })
+        gaps.append(
+            {
+                "requirement": "Seniority and Experience Level",
+                "kind": "seniority",
+                "points_if_closed": 0.0,
+                "tip": sen_res.feedback,
+            }
+        )
 
     for gr in gate_results:
         if gr.status == "FAIL":
-            gaps.append({
-                "requirement": gr.label,
-                "kind": "credential",
-                "points_if_closed": 10.0 if gr.action == "cap" else 0.0,
-                "tip": gr.reason_text,
-            })
+            gaps.append(
+                {
+                    "requirement": gr.label,
+                    "kind": "credential",
+                    "points_if_closed": 10.0 if gr.action == "cap" else 0.0,
+                    "tip": gr.reason_text,
+                }
+            )
 
-    for u in unit_rows:
-        if u["status"] != "Met" and u["missing_terms"]:
-            gaps.append({
-                "requirement": u["skill"],
-                "kind": "skill",
-                "points_if_closed": round(u["weight"] * (1.0 - u["credit"]), 1),
-                "tip": f"The job asks for: \"{u['skill']}\". If you have this experience, demonstrate it in an action bullet.",
-            })
+    for row in unit_rows:
+        if row["status"] != "Met" and row["missing_terms"]:
+            gaps.append(
+                {
+                    "requirement": row["skill"],
+                    "kind": "skill",
+                    "points_if_closed": round(row["weight"] * (1.0 - row["credit"]), 1),
+                    "tip": f'The job asks for: "{row["skill"]}". If you have this experience, demonstrate it in an action bullet.',  # noqa: E501
+                }
+            )
 
     gaps.sort(key=lambda g: -g["points_if_closed"])
     gaps = gaps[:12]
@@ -312,21 +356,23 @@ def assess_pair(
 
     limitations = [
         "Scores are computed deterministically using the v3.2 scoring architecture.",
-        "Verified character spans ground all matched evidence; unevidenced terms receive zero credit.",
+        "Verified character spans ground all matched evidence; unevidenced terms receive zero credit.",  # noqa: E501
     ]
     if not curve.fitted:
         limitations.append("The coverage curve is currently an unfitted placeholder.")
     if thin_jd_triggered:
-        limitations.append("The job posting lists very few requirement units; thin-job fairness rules applied.")
+        limitations.append(
+            "The job posting lists very few requirement units; thin-job fairness rules applied."
+        )
     if capped_by:
         limitations.append(f"Score was hard-capped by: {', '.join(capped_by)}.")
 
     return {
         "engine": VERSION,
-        "score": final_score,
+        "score": out_score,
         "raw_score": raw_score,
-        "band": final_band,
-        "verdict": final_band,
+        "band": out_band,
+        "verdict": out_band,
         "tier": tier,
         "confidence": confidence,
         "coverage": {
@@ -358,7 +404,9 @@ def assess_pair(
         ],
         "years": {
             "required": None if years_res.required_years is None else str(years_res.required_years),
-            "candidate": None if years_res.candidate_years is None else str(years_res.candidate_years),
+            "candidate": None
+            if years_res.candidate_years is None
+            else str(years_res.candidate_years),
             "low": None if years_res.low_years is None else str(years_res.low_years),
             "high": None if years_res.high_years is None else str(years_res.high_years),
             "source": years_res.source,

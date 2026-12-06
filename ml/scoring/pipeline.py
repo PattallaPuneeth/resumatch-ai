@@ -79,7 +79,7 @@ def _education_hits(line: str) -> list[int]:
                 if _FOLLOW.match(line, m.end()):
                     levels.append(level)
             continue
-        for m in _alias_regex(alias, cs).finditer(line):
+        for _m in _alias_regex(alias, cs).finditer(line):
             levels.append(level)
     return levels
 
@@ -123,7 +123,9 @@ def _resume_credentials(resume: str) -> list[CredentialFact]:
     for entry in _registry():
         for stage in entry["stages"]:
             hit = any(re.search(p, resume) for p in stage["cue_patterns"]) or any(
-                _alias_regex(a["text"], len(a["text"]) <= 3).search(resume) if stage["ordinal"] == 1 else False
+                _alias_regex(a["text"], len(a["text"]) <= 3).search(resume)
+                if stage["ordinal"] == 1
+                else False
                 for a in entry["aliases"]
             )
             if hit:
@@ -157,14 +159,23 @@ def _jd_gates(jd: str, resume: str, candidate_years: Any, as_of: date) -> list[_
                 vague_equivalent=bool(_VAGUE.search(line)) and not alt,
             )
             gates.append(
-                _Gate(f"education@{n}", "Education requirement", cue, "education", outcome,
-                      cue == "Required", _CUE_WEIGHT[cue] if cue != "Required" else F(1))
+                _Gate(
+                    f"education@{n}",
+                    "Education requirement",
+                    cue,
+                    "education",
+                    outcome,
+                    cue == "Required",
+                    _CUE_WEIGHT[cue] if cue != "Required" else F(1),
+                )
             )
         for entry in _registry():
             cid = entry["credential_id"]
             if cid in seen:
                 continue
-            if not any(_alias_regex(a["text"], len(a["text"]) <= 3).search(line) for a in entry["aliases"]):
+            if not any(
+                _alias_regex(a["text"], len(a["text"]) <= 3).search(line) for a in entry["aliases"]
+            ):
                 continue
             seen.add(cid)
             policy = entry["gate_policy"]["when_jd_required"]
@@ -175,14 +186,23 @@ def _jd_gates(jd: str, resume: str, candidate_years: Any, as_of: date) -> list[_
                 if any(re.search(p, line) for p in stage["cue_patterns"]):
                     req_stage = max(req_stage, stage["ordinal"])
             req_stage = req_stage or max(s["ordinal"] for s in entry["stages"])
-            lower_in_path = any(s["in_pathway"] for s in entry["stages"] if s["ordinal"] < req_stage)
+            lower_in_path = any(
+                s["in_pathway"] for s in entry["stages"] if s["ordinal"] < req_stage
+            )
             outcome = evaluate_credential(
                 CredentialRequirement(cid, req_stage, None, lower_in_path), cred_facts, as_of
             )
             mandatory = policy == "mandatory_gate" and cue == "Required"
             gates.append(
-                _Gate(cid, entry["display_name"], cue, "credential", outcome, mandatory,
-                      F(1) if mandatory else _CUE_WEIGHT[cue])
+                _Gate(
+                    cid,
+                    entry["display_name"],
+                    cue,
+                    "credential",
+                    outcome,
+                    mandatory,
+                    F(1) if mandatory else _CUE_WEIGHT[cue],
+                )
             )
     return gates[:10]
 
@@ -205,20 +225,29 @@ def assess_pair_v30(resume_text: str, jd_text: str, *, as_of: date | None = None
 
     skills = [
         SkillUnit(
-            u["skill"], F(str(u["weight"])), F(str(u["credit"])),
+            u["skill"],
+            F(str(u["weight"])),
+            F(str(u["credit"])),
             F(1, 2) if u["status"] == "Possible" else None,
         )
         for u in raw_units
     ]
     years = None
     if years_res.required_years is not None and years_res.required_years > 0:
-        dec = lambda v: None if v is None else F(str(v))  # noqa: E731
-        years = YearsInput(dec(years_res.required_years), dec(years_res.candidate_years),
-                           dec(years_res.low_years), dec(years_res.high_years))
+        def dec(v: object) -> F | None:
+            return None if v is None else F(str(v))
+
+        years = YearsInput(
+            dec(years_res.required_years),
+            dec(years_res.candidate_years),
+            dec(years_res.low_years),
+            dec(years_res.high_years),
+        )
     engine_gates = [GateUnit(g.id, g.weight, g.outcome.status, g.mandatory) for g in gates]
     total = len(skills) + len(engine_gates) + (1 if years else 0)
-    result: Result = evaluate(skills, years, engine_gates, total_units=total,
-                              flags=Flags(public_sector=bool(public)))
+    result: Result = evaluate(
+        skills, years, engine_gates, total_units=total, flags=Flags(public_sector=bool(public))
+    )
 
     unit_by_id = {u["skill"]: u for u in raw_units}
     gate_by_id = {g.id: g for g in gates}
@@ -231,15 +260,23 @@ def assess_pair_v30(resume_text: str, jd_text: str, *, as_of: date | None = None
             g = gate_by_id[gain.unit_id]
             tip = f"{g.label}: {g.outcome.reason}"
             name = g.label
-        gaps.append({"requirement": name, "kind": gain.kind,
-                     "points_if_closed": round(float(gain.points), 1), "tip": tip})
+        gaps.append(
+            {
+                "requirement": name,
+                "kind": gain.kind,
+                "points_if_closed": round(float(gain.points), 1),
+                "tip": tip,
+            }
+        )
     confirm = [
         {"requirement": g.label, "reason": g.outcome.reason}
-        for g in gates if g.outcome.status in ("Unknown", "Confirm")
+        for g in gates
+        if g.outcome.status in ("Unknown", "Confirm")
     ]
     confirm_only = [
         {"type": key, "text": m.group(0), "start": m.start(), "end": m.end()}
-        for key, pattern in _CONFIRM_ONLY.items() for m in pattern.finditer(jd_text)
+        for key, pattern in _CONFIRM_ONLY.items()
+        for m in pattern.finditer(jd_text)
     ]
     limitations = [
         "Skills are checked against the software/IT catalogue only; other fields rely on "
@@ -258,13 +295,21 @@ def assess_pair_v30(resume_text: str, jd_text: str, *, as_of: date | None = None
         "gaps": gaps,
         "skill_units": raw_units,
         "gate_units": [
-            {"id": g.id, "requirement": g.label, "status": g.outcome.status,
-             "reason": g.outcome.reason, "mandatory": g.mandatory, "cue": g.cue}
+            {
+                "id": g.id,
+                "requirement": g.label,
+                "status": g.outcome.status,
+                "reason": g.outcome.reason,
+                "mandatory": g.mandatory,
+                "cue": g.cue,
+            }
             for g in gates
         ],
         "years": {
             "required": None if years_res.required_years is None else str(years_res.required_years),
-            "candidate": None if years_res.candidate_years is None else str(years_res.candidate_years),
+            "candidate": None
+            if years_res.candidate_years is None
+            else str(years_res.candidate_years),
             "low": None if years_res.low_years is None else str(years_res.low_years),
             "high": None if years_res.high_years is None else str(years_res.high_years),
             "source": years_res.source,
@@ -274,11 +319,21 @@ def assess_pair_v30(resume_text: str, jd_text: str, *, as_of: date | None = None
         "public_sector_cue": public.group(0) if public else None,
     }
     if result.status != "scored" or result.observed is None:
-        return {**base, "state": "ABSTAIN", "score": None, "raw_score": None, "capped_score": None,
-                "verdict": None, "confidence": "Low", "verdict_withheld": True,
-                "withheld_reason": "The job description has too few assessable requirements.",
-                "score_range": None, "components": {}, "coverage": None,
-                "confidence_reasons": ["no assessable requirements"]}
+        return {
+            **base,
+            "state": "ABSTAIN",
+            "score": None,
+            "raw_score": None,
+            "capped_score": None,
+            "verdict": None,
+            "confidence": "Low",
+            "verdict_withheld": True,
+            "withheld_reason": "The job description has too few assessable requirements.",
+            "score_range": None,
+            "components": {},
+            "coverage": None,
+            "confidence_reasons": ["no assessable requirements"],
+        }
     obs = result.observed
     return {
         **base,
@@ -326,6 +381,4 @@ def assess_pair(
 
     from ml.scoring.pipeline_v31 import assess_pair as assess_v31
 
-    return assess_v31(
-        resume_text, jd_text, as_of=as_of, parse_failed=parse_failed, matcher=matcher
-    )
+    return assess_v31(resume_text, jd_text, as_of=as_of, parse_failed=parse_failed, matcher=matcher)

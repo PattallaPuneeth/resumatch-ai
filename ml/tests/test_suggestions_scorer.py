@@ -139,7 +139,7 @@ def test_score_listings_non_parsed_resume_fails() -> None:
     service = SuggestionsScoringService()
     fake_resume_id = str(uuid.uuid4())
 
-    mock_ctx = {
+    mock_ctx: dict[str, object] = {
         "status": "UPLOAD_PENDING",
         "skills": [],
         "raw_text": None,
