@@ -5,6 +5,26 @@ const backendTarget =
 
 const isProd = process.env.NODE_ENV === 'production';
 
+// The browser uploads straight to object storage using a presigned URL, so the CSP must allow
+// that storage origin. It is read from the same S3_PUBLIC_ENDPOINT the backend signs URLs for
+// (set it on the frontend service too). CSP_CONNECT_EXTRA adds more origins, space separated.
+function originOf(value) {
+  if (!value) return null;
+  try {
+    return new URL(value).origin;
+  } catch {
+    return null;
+  }
+}
+const extraConnectOrigins = [
+  originOf(process.env.S3_PUBLIC_ENDPOINT),
+  ...(process.env.CSP_CONNECT_EXTRA || '').split(/\s+/).map(originOf),
+].filter(Boolean);
+const localConnectOrigins = isProd
+  ? 'http://localhost:4000 http://localhost:9000 http://127.0.0.1:4000 http://127.0.0.1:9000 http://backend:4000 http://minio:9000'
+  : 'http://localhost:* http://127.0.0.1:* http://backend:* http://minio:*';
+const connectSrc = ["'self'", localConnectOrigins, ...extraConnectOrigins].join(' ');
+
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -53,9 +73,7 @@ const nextConfig = {
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob:",
           "font-src 'self' data:",
-          isProd
-            ? "connect-src 'self' http://localhost:4000 http://localhost:9000 http://127.0.0.1:4000 http://127.0.0.1:9000 http://backend:4000 http://minio:9000"
-            : "connect-src 'self' http://localhost:* http://127.0.0.1:* http://backend:* http://minio:*",
+          `connect-src ${connectSrc}`,
           "frame-ancestors 'none'",
           "base-uri 'self'",
           "form-action 'self'",

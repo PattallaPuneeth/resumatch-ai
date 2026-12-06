@@ -307,6 +307,8 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     user: "1000:1000"
+      # Allow the browser to upload to the storage address the backend signs URLs for (CSP)
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
     cap_drop:
       - ALL
     security_opt:

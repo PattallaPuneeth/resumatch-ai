@@ -28,6 +28,60 @@ import {
   Layers,
 } from 'lucide-react';
 
+// Scoring and the write-up run on a worker queue, so under load they can take a minute or more.
+const MAX_RESULT_WAIT_MS = 120_000;
+// A few failed checks in a row (busy server, short network drop) must not end the whole run.
+const MAX_CONSECUTIVE_POLL_ERRORS = 5;
+
+function isTransientPollError(err: unknown): boolean {
+  const status = (err as { status?: number } | null)?.status;
+  // 404 = result not stored yet; 408/5xx = timeout or server/network hiccup
+  return status === 404 || status === 408 || (typeof status === 'number' && status >= 500);
+}
+
+/**
+ * Check for a result with growing pauses until it arrives or maxWaitMs passes.
+ * Returns null on timeout. Transient errors are tolerated (up to a few in a row).
+ */
+async function pollForResult<T>(
+  fetchOnce: () => Promise<T | null>,
+  opts: {
+    sleep: (ms: number) => Promise<void>;
+    isCancelled: () => boolean;
+    onWaiting: (secondsWaited: number) => void;
+    maxWaitMs?: number;
+  }
+): Promise<T | null> {
+  const maxWaitMs = opts.maxWaitMs ?? MAX_RESULT_WAIT_MS;
+  const start = Date.now();
+  let delay = 1500;
+  let consecutiveErrors = 0;
+
+  while (Date.now() - start < maxWaitMs) {
+    if (opts.isCancelled()) return null;
+    await opts.sleep(delay);
+    if (opts.isCancelled()) return null;
+
+    try {
+      const result = await fetchOnce();
+      consecutiveErrors = 0;
+      if (result) return result;
+    } catch (err) {
+      const status = (err as { status?: number } | null)?.status;
+      if (status === 404) {
+        // not stored yet: keep waiting, and it never counts toward the error limit
+      } else if (isTransientPollError(err) && ++consecutiveErrors < MAX_CONSECUTIVE_POLL_ERRORS) {
+        // short hiccup: try again
+      } else {
+        throw err;
+      }
+    }
+    delay = Math.min(delay * 1.5, 6000);
+    opts.onWaiting(Math.round((Date.now() - start) / 1000));
+  }
+  return null;
+}
+
 function AnalyzePageContent() {
   const searchParams = useSearchParams();
   const queryResumeId = searchParams.get('resumeId');
@@ -55,6 +109,14 @@ function AnalyzePageContent() {
 
   // Cancellation ref for leave-safe polling
   const isCancelledRef = useRef(false);
+  // The job a timed-out run left behind, so "Try again" with the same job text picks it up
+  // instead of creating a duplicate job and a second analysis charge
+  const inFlightRef = useRef<{
+    key: string;
+    jobId: string;
+    matchQueued: boolean;
+    analysisQueued: boolean;
+  } | null>(null);
   const resultsRegionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -206,83 +268,75 @@ function AnalyzePageContent() {
     setModeBMatch(null);
 
     try {
-      // 1. Create Job record
-      setProgressStep('Step 1/3: Saving the job post...');
-      const createdJob = await apiClient.jobs.create(jdData);
-      if (isCancelledRef.current) return;
-
-      const jobId = createdJob.id;
-      setCurrentJobId(jobId);
-
-      // 2. Enqueue Match Scoring
-      setProgressStep('Step 2/3: Comparing your resume with the job...');
-      await apiClient.jobs.match(jobId, selectedResumeId);
-      if (isCancelledRef.current) return;
-
-      // 3. Poll for Match result with bounded exponential backoff
-      let pollDelay = 1500;
-      const maxMatchWaitMs = 35000;
-      const matchStart = Date.now();
-      let matchResult: MatchResult | null = null;
-
-      while (Date.now() - matchStart < maxMatchWaitMs) {
+      // 1. Create the job record, unless a timed-out run for the same resume + job text already did
+      const runKey = `${selectedResumeId}|${JSON.stringify(jdData)}`;
+      let flight = inFlightRef.current?.key === runKey ? inFlightRef.current : null;
+      if (!flight) {
+        setProgressStep('Step 1/3: Saving the job post...');
+        const createdJob = await apiClient.jobs.create(jdData);
         if (isCancelledRef.current) return;
-        await sleep(pollDelay);
-        if (isCancelledRef.current) return;
-
-        try {
-          matchResult = await apiClient.jobs.getMatch(jobId, selectedResumeId);
-          if (matchResult) break;
-        } catch (pollErr: any) {
-          // 404 indicates job still in queue/processing
-          if (pollErr.status === 404) {
-            pollDelay = Math.min(pollDelay * 1.5, 6000);
-            setProgressStep(`Step 2/3: Comparing your resume with the job (${Math.round((Date.now() - matchStart) / 1000)}s)...`);
-            continue;
-          }
-          throw pollErr;
-        }
+        flight = { key: runKey, jobId: createdJob.id, matchQueued: false, analysisQueued: false };
+        inFlightRef.current = flight;
       }
 
+      const jobId = flight.jobId;
+      setCurrentJobId(jobId);
+
+      // 2. Enqueue match scoring (once per job)
+      setProgressStep('Step 2/3: Comparing your resume with the job...');
+      if (!flight.matchQueued) {
+        await apiClient.jobs.match(jobId, selectedResumeId);
+        flight.matchQueued = true;
+        if (isCancelledRef.current) return;
+      }
+
+      // 3. Wait for the match result (up to 2 minutes; short errors are tolerated)
+      const matchResult = await pollForResult(
+        () => apiClient.jobs.getMatch(jobId, selectedResumeId),
+        {
+          sleep,
+          isCancelled: () => isCancelledRef.current,
+          onWaiting: (s) =>
+            setProgressStep(`Step 2/3: Comparing your resume with the job (${s}s${s >= 20 ? ', busy servers can take a minute' : ''})...`),
+        }
+      );
+      if (isCancelledRef.current) return;
+
       if (!matchResult) {
-        throw new Error('Match scoring timed out. The worker queue may be busy. Please check back shortly.');
+        throw new Error(
+          'This is taking longer than usual, but your job is still being scored. Submit the same job text again to keep waiting, or come back later and find it in your match history. You will not be charged twice.'
+        );
       }
 
       setModeBMatch(matchResult);
 
-      // 4. Enqueue Structured Analysis (consumes analyses meter)
+      // 4. Enqueue structured analysis (consumes analyses meter, once per job)
       setProgressStep('Step 3/3: Writing up your skills and gaps...');
-      await apiClient.jobs.createAnalysis(jobId, selectedResumeId);
+      if (!flight.analysisQueued) {
+        await apiClient.jobs.createAnalysis(jobId, selectedResumeId);
+        flight.analysisQueued = true;
+        if (isCancelledRef.current) return;
+      }
+
+      // 5. Wait for the analysis result
+      const analysisResult = await pollForResult(
+        () => apiClient.jobs.getAnalysis(jobId, selectedResumeId),
+        {
+          sleep,
+          isCancelled: () => isCancelledRef.current,
+          onWaiting: (s) =>
+            setProgressStep(`Step 3/3: Writing up your skills and gaps (${s}s${s >= 20 ? ', busy servers can take a minute' : ''})...`),
+        }
+      );
       if (isCancelledRef.current) return;
 
-      // 5. Poll for Analysis result with bounded exponential backoff
-      pollDelay = 1500;
-      const maxAnalysisWaitMs = 35000;
-      const analysisStart = Date.now();
-      let analysisResult: AnalysisResult | null = null;
-
-      while (Date.now() - analysisStart < maxAnalysisWaitMs) {
-        if (isCancelledRef.current) return;
-        await sleep(pollDelay);
-        if (isCancelledRef.current) return;
-
-        try {
-          analysisResult = await apiClient.jobs.getAnalysis(jobId, selectedResumeId);
-          if (analysisResult) break;
-        } catch (pollErr: any) {
-          if (pollErr.status === 404) {
-            pollDelay = Math.min(pollDelay * 1.5, 6000);
-            setProgressStep(`Step 3/3: Writing up your skills and gaps (${Math.round((Date.now() - analysisStart) / 1000)}s)...`);
-            continue;
-          }
-          throw pollErr;
-        }
-      }
-
       if (!analysisResult) {
-        throw new Error('Structured analysis timed out. The worker queue may be busy. Please retry.');
+        throw new Error(
+          'The write-up is taking longer than usual but is still being prepared. Submit the same job text again to keep waiting, or come back later and find it in your match history. You will not be charged twice.'
+        );
       }
 
+      inFlightRef.current = null;
       setModeBAnalysis(analysisResult);
 
       // 6. Record match in client history list

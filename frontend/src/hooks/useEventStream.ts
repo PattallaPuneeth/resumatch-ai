@@ -73,7 +73,7 @@ export function useEventStream(options: UseEventStreamOptions = {}) {
 
       try {
         // Connect with credentials so the session cookie is passed
-        const es = new EventSource('/v1/events/stream', { withCredentials: true });
+        const es = new EventSource('/api/backend/v1/events/stream',{ withCredentials: true });
         eventSourceRef.current = es;
 
         es.onopen = () => {
