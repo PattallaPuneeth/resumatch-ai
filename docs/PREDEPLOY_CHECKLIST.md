@@ -1,0 +1,64 @@
+# Pre-deploy checklist (non-model work)
+
+Written 2026-12-06 (IST). Covers experience, speed, reliability and security. Model and scoring work is
+tracked in `docs/NEXT_SESSION_PROMPT.md`. API-key rate limits are out of scope for now (owner decision).
+Tick a box only after checking it. "Done" items were checked on 2026-12-06.
+
+## A. Repo and CI
+- [x] `.gitattributes` exists; `backend/dist/` is not tracked; scratch and dataset folders are not tracked
+- [x] Frontend fixes committed (`2bdb0c6`)
+- [ ] Commit the ML/scoring work (separate commits, not mixed with infra)
+- [ ] Push and get CI green on `main` (owner decides when)
+- [ ] Run backend tests with the CI database (`scripts/ci-local.ps1`); they need Postgres/Redis/MinIO on the CI ports
+
+## B. Speed and smooth experience
+- [x] Live status stream connects through `/api/backend/v1/events/stream`
+- [x] Analyze waits up to 120 s, tolerates short errors, and resumes the same job on retry (no duplicate charge)
+- [x] Plain-language upload messages
+- [ ] Run OCR as its own worker in production: `OCR_QUEUE_ENABLED=true` and `--profile ocr-worker`
+- [ ] Size servers: `ml-worker` 2 GB, `ml` 1 GB or more, enough CPU for OCR (text p95 1.15 s but scans p95 75 s vs 8 s target)
+- [ ] Re-measure memory with concurrent jobs on the real host
+- [ ] Look at mobile layout for dashboard, analyze and results pages (landing page was checked and is fine)
+- [ ] Slow-network check (throttled) on upload and analyze
+
+## C. Reliability
+- [ ] Postgres backups plus one restore test; Redis persistence decision; storage backup
+- [ ] Health checks and restart policies on every container (worker health check exists, confirm wiring)
+- [ ] Alerts: queue depth, failed jobs, DLQ size, memory, disk
+- [ ] Tracing backend runs off the application host
+- [ ] Final load test on the real host (mock LLM first, then a small real-LLM run)
+- [ ] Rollback plan: previous image tag plus a database backup before each deploy
+
+## D. Security
+- [x] Production boot guard now runs by default when `NODE_ENV=production` (before, only with `ENFORCE_PRODUCTION_BOOT_GUARD=true`)
+- [x] Guard also requires `COOKIE_SECURE=true`, `TRUST_PROXY=true`, https-only `CORS_ORIGIN`, https `S3_PUBLIC_ENDPOINT`
+- [x] Local compose sets `ALLOW_DEV_DEFAULTS=true` so the local stack still boots. NEVER set it on a public host
+- [x] Frontend and backend `npm audit fix` applied; frontend production audit is clean
+- [x] minio advisory IDs filled in `docs/SECURITY.md`
+- [ ] Decide on SEC-05 (CSP `unsafe-inline`), or move to nonces
+- [ ] `minio` package upgrade (breaking change) when convenient
+- [ ] Rebuild images on current base images and re-run Trivy; update Python packages (`urllib3`, `wheel`, `pip`, `starlette`, `transformers`, `Pillow`)
+- [ ] Private network only for ML, Postgres, Redis, MinIO; only frontend and API are public
+- [ ] HTTPS, HSTS (already set in production), strict CORS to the real domain
+- [ ] Set the frontend `S3_PUBLIC_ENDPOINT` (and backend) to the real https storage address, then test one upload on the host
+- [ ] Account deletion removes resume, stored file and cached data (check on staging)
+- [ ] No resume text, quotes or keys in logs or error pages
+- [ ] Privacy notice and terms page
+- [ ] Rotate secrets once as a drill (section 11 of `docs/SECURITY.md`)
+
+## E. Credential registry (data)
+- [ ] Verify all 19 entries with `docs/CREDENTIAL_REVIEW_CHECKLIST.md` (17 are `mandatory_gate` and cap scores at 69)
+- [ ] Until verified, ship only verified entries switched on
+- [ ] Unknown must never cap a score; it shows "please confirm"
+
+## F. Deploy
+- [ ] Staging first, then production
+- [ ] Build with `--profile ocr-worker` so the OCR image is not stale
+- [ ] Run migrations as an explicit step
+- [ ] Secrets in the host secret store, not files
+- [ ] Domain, TLS, uptime monitor, error tracking
+
+## G. Launch
+- [ ] Smoke test on staging: text PDF, DOCX, scan, bad file
+- [ ] Private beta with a few people for several days; watch logs, queue and error rates
+- [ ] Open wider only after the beta shows no failures
