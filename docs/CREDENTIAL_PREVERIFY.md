@@ -48,8 +48,7 @@ Nothing here is owner-verified; every entry stays `draft`.
 - Whether AWS has released an exam newer than SAA-C03 (no AWS page says so).
 
 ### Owner decisions still open
-1. **Gates for CA, ICMAI, ICSI, ITI/NTC trades, wireman, nursing, pharmacist, medical, NISM XV** stay `mandatory_gate`. They are
-   legally required only for particular roles (court practice, audit signing, dispensing, clinical practice, installation work, the
-   Company Secretary post). The schema has no per-role gate, so either accept the risk, switch the non-statutory ones
-   (ITI/NTC trades, ICMAI, CA membership for non-audit roles) to `scored_only`, or add role-aware gating in the engine.
+1. **Gates:** per the owner (2026-12-11), ITI/NTC trades, ICMAI and CA membership are now `scored_only`. Still `mandatory_gate`:
+   CA Certificate of Practice, ICSI, wireman, nursing, pharmacist, medical, NISM XV (each legally required only for particular roles;
+   the schema has no per-role gate).
 2. Notes behind these changes are in this file because the registry schema has no notes field.
