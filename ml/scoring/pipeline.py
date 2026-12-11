@@ -65,6 +65,33 @@ def _alias_regex(alias: str, case_sensitive: bool) -> re.Pattern[str]:
     return re.compile(r"(?<![A-Za-z0-9_])" + re.escape(alias) + r"(?![A-Za-z0-9_])", flags)
 
 
+# Two-letter US state codes that are also credential abbreviations (CA = California).
+_STATE_CODE_CLASHES = frozenset({"CA"})
+
+
+def _alias_hit(alias: dict[str, Any], text: str, context: str | None = None) -> bool:
+    """Does this registry alias genuinely appear in `text`?
+
+    Short aliases are case-sensitive. An alias with `requires_context_terms` only counts when one of
+    those words also appears in `context` (default: the same text), so "CA" in "Sunnyvale, CA" is
+    not read as Chartered Accountant. A state code written after a comma ("San Jose, CA") never counts.
+    """
+    word = alias["text"]
+    found = False
+    for m in _alias_regex(word, len(word) <= 3).finditer(text):
+        if word in _STATE_CODE_CLASHES and re.search(r",\s*$", text[: m.start()]):
+            continue
+        found = True
+        break
+    if not found:
+        return False
+    terms = alias.get("requires_context_terms") or []
+    if not terms:
+        return True
+    haystack = (context if context is not None else text).casefold()
+    return any(t.casefold() in haystack for t in terms)
+
+
 def _education_hits(line: str) -> list[int]:
     rows, _ = _education()
     levels: list[int] = []
@@ -123,7 +150,7 @@ def _resume_credentials(resume: str) -> list[CredentialFact]:
     for entry in _registry():
         for stage in entry["stages"]:
             hit = any(re.search(p, resume) for p in stage["cue_patterns"]) or any(
-                _alias_regex(a["text"], len(a["text"]) <= 3).search(resume)
+                _alias_hit(a, resume)
                 if stage["ordinal"] == 1
                 else False
                 for a in entry["aliases"]
@@ -173,9 +200,7 @@ def _jd_gates(jd: str, resume: str, candidate_years: Any, as_of: date) -> list[_
             cid = entry["credential_id"]
             if cid in seen:
                 continue
-            if not any(
-                _alias_regex(a["text"], len(a["text"]) <= 3).search(line) for a in entry["aliases"]
-            ):
+            if not any(_alias_hit(a, line) for a in entry["aliases"]):
                 continue
             seen.add(cid)
             policy = entry["gate_policy"]["when_jd_required"]

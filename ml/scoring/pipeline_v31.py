@@ -21,7 +21,7 @@ from ml.scoring import units as U
 from ml.scoring.engine import Flags, GateUnit, SkillUnit, YearsInput, evaluate
 from ml.scoring.item1_assessment import _CONFIRM_ONLY, _PUBLIC_SECTOR
 from ml.scoring.item1_years import assess_years, jd_title_text
-from ml.scoring.pipeline import _alias_regex, _education_hits, _jd_gates, _registry
+from ml.scoring.pipeline import _alias_hit, _education_hits, _jd_gates, _registry
 
 VERSION = "unified-3.1"
 _LEVELS = [
@@ -62,11 +62,7 @@ def _is_gate_line(text: str) -> bool:
     """Degree and licence lines are scored as gates, so they are not also skill units."""
     if _education_hits(text):
         return True
-    return any(
-        _alias_regex(a["text"], len(a["text"]) <= 3).search(text)
-        for entry in _registry()
-        for a in entry["aliases"]
-    )
+    return any(_alias_hit(a, text) for entry in _registry() for a in entry["aliases"])
 
 
 def _clean(text: str) -> str:
