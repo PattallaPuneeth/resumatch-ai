@@ -19,7 +19,7 @@ RUN useradd -u 1000 -m -s /bin/bash appuser && \
     chown -R appuser:appuser /home/appuser /workspace
 
 COPY requirements.txt ./ml/requirements.txt
-RUN pip install --no-cache-dir --upgrade pip && \
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel semver jaraco.context && \
     pip install --no-cache-dir -r ./ml/requirements.txt
 
 # Pre-download embedding and cross-encoder model weights per SPEC § 7.1.
