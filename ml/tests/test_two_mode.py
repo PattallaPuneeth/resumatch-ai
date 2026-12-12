@@ -176,3 +176,21 @@ def test_empty_requirements_is_low_confidence():
 def test_no_requirements_is_potential_in_both():
     r = run(facts([]))
     assert (r["strict"], r["non_strict"]) == (PO, PO)
+
+
+def test_fallback_uses_backup_only_when_primary_fails():
+    from ml.scoring.two_mode import FallbackLLM
+
+    def broken(system, user):
+        raise RuntimeError("quota")
+
+    ok = FallbackLLM(lambda s, u: "A", lambda s, u: "B")
+    assert ok("s", "u") == "A" and ok.provider == "groq" and ok.counts == {"groq": 1, "gemini": 0}
+    fb = FallbackLLM(broken, lambda s, u: "B")
+    assert fb("s", "u") == "B" and fb.provider == "gemini" and fb.counts == {"groq": 0, "gemini": 1}
+    both = FallbackLLM(broken, broken)
+    try:
+        both("s", "u")
+        raise AssertionError("should raise")
+    except RuntimeError as exc:
+        assert "all providers failed" in str(exc)

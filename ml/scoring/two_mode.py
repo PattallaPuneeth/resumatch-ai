@@ -177,6 +177,33 @@ def pinned_llm(env: dict[str, str], provider: str = "groq"):
     return Rotor(env, only=(provider,)).ask
 
 
+class FallbackLLM:
+    """Ask the primary model; only when it fails, ask the backup. `.provider` says who answered last, `.counts` totals."""
+
+    def __init__(self, primary, backup, primary_name: str = "groq", backup_name: str = "gemini"):
+        self._calls = ((primary_name, primary), (backup_name, backup))
+        self.provider = ""
+        self.counts: dict[str, int] = {primary_name: 0, backup_name: 0}
+
+    def __call__(self, system: str, user: str) -> str:
+        last: Exception | None = None
+        for name, fn in self._calls:
+            try:
+                out = fn(system, user)
+            except Exception as exc:  # noqa: BLE001 - any failure moves on to the backup
+                last = exc
+                continue
+            self.provider = name
+            self.counts[name] += 1
+            return out
+        raise RuntimeError(f"all providers failed: {last}")
+
+
+def groq_then_gemini(env: dict[str, str]) -> FallbackLLM:
+    """Groq for every call; Gemini only when Groq fails (out of quota, dead keys, errors)."""
+    return FallbackLLM(pinned_llm(env, "groq"), pinned_llm(env, "gemini"))
+
+
 def _fallback_explanation(res: dict[str, Any], reqs: list[dict[str, Any]]) -> dict[str, Any]:
     """Plain explanation built in code, used when the explaining AI call fails. Every line is a checked fact."""
     shown = [q for q in reqs if q.get("evidence_level") in ("owned", "used") and q.get("quote")]
