@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import signal
 import socket
 import threading
@@ -523,10 +524,10 @@ def _run_two_mode(resume_text: str, jd_text: str) -> dict[str, Any] | None:
     the match then keeps only the older assessment."""
     if os.environ.get("TWO_MODE_ENABLED", "1") == "0":
         return None
-    env = two_mode_env()
-    if not any(k.startswith(("GROQ_API_KEY", "GEMINI_API_KEY")) and v for k, v in env.items()):
-        return None
     try:
+        env = two_mode_env()
+        if not any(re.fullmatch(r"(GROQ|GEMINI)_API_KEY\d+", k) and v for k, v in env.items()):
+            return None
         res = analyze_two_mode(resume_text, jd_text, llm=groq_then_gemini(env), runs=1)
     except Exception:
         logger.exception("Two-mode assessment failed; continuing without it")
@@ -605,7 +606,13 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
             "limitations": ["Internal extraction error was recorded by the worker."],
         }
 
-    two_mode = await asyncio.to_thread(_run_two_mode, resume_raw_text, item1_jd)
+    try:  # never let the extra reading hold up or fail the match
+        two_mode = await asyncio.wait_for(
+            asyncio.to_thread(_run_two_mode, resume_raw_text, item1_jd), timeout=90
+        )
+    except Exception:
+        logger.warning("Two-mode assessment skipped for resume %s and job %s", resume_id, job_id)
+        two_mode = None
     if two_mode is not None:
         item1_result["twoMode"] = two_mode
 

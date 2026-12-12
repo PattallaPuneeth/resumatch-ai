@@ -248,3 +248,11 @@ def test_ai_strength_with_unverified_quote_is_dropped():
            "strengths": [{"need": "Python", "quote": "Built Python and SQL pipelines"}, {"need": "Rust", "quote": "made up"}]}
     r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD], explain=exp), as_of=AS_OF)
     assert [s["need"] for s in r["explanation"]["strengths"]] == ["Python"]
+
+
+def test_bad_env_file_does_not_raise(tmp_path):
+    from ml.scoring.two_mode import two_mode_env
+
+    f = tmp_path / ".env"
+    f.write_bytes("GROQ_API_KEY1=x\n".encode("utf-16"))
+    assert isinstance(two_mode_env(str(f)), dict)

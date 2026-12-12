@@ -21,8 +21,10 @@ function BandCard({ title, hint, band, testId }: { title: string; hint: string; 
 
 export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
   const { strict, non_strict: lenient, fit, explanation: ex, requirements } = twoMode;
-  const shown = requirements.filter((r) => r.evidence_level === 'owned' || r.evidence_level === 'used');
-  const notShown = requirements.filter((r) => r.evidence_level === 'none' || r.evidence_level === 'mentioned');
+  const isShown = (r: TwoModeResult['requirements'][number]) =>
+    r.evidence_level === 'owned' || r.evidence_level === 'used' || Boolean(r.accepted_alternative);
+  const shown = requirements.filter(isShown);
+  const notShown = requirements.filter((r) => !isShown(r));
   const agree = strict === lenient;
 
   return (
@@ -71,7 +73,10 @@ export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
           <ul className="text-sm space-y-1 mt-1">
             {shown.map((r) => (
               <li key={r.need}>
-                {r.need}{r.core ? ' (core)' : ''}: <span className="italic text-slate-600">&ldquo;{r.quote}&rdquo;</span>
+                {r.need}{r.core ? ' (core)' : ''}:{' '}
+                {r.evidence_level === 'owned' || r.evidence_level === 'used'
+                  ? <span className="italic text-slate-600">&ldquo;{r.quote}&rdquo;</span>
+                  : `accepted alternative: ${r.accepted_alternative}`}
               </li>
             ))}
           </ul>

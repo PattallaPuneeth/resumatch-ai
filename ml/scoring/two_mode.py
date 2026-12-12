@@ -254,7 +254,7 @@ def two_mode_env(path: str | None = None) -> dict[str, str]:
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
                 env.setdefault(k.strip(), v.strip().strip("\"'"))
-    except OSError:
+    except (OSError, ValueError):  # missing or badly encoded .env: use the process environment only
         pass
     return env
 
@@ -339,7 +339,8 @@ def analyze_two_mode(resume: str, jd: str, *, llm, as_of: date | None = None, ru
         exp = parse(llm(EXPLAIN_SYSTEM_TWO, json.dumps(payload, ensure_ascii=False)))
         if not isinstance(exp, dict) or not exp.get("summary"):
             raise ValueError("explanation missing summary")
-        ok_quotes = {q["quote"] for q in reqs if q.get("quote_verified") and q.get("quote")}
+        ok_quotes = {q["quote"] for q in reqs if q.get("quote_verified") and q.get("quote")
+                       and q.get("evidence_level") in ("owned", "used")}
         exp["strengths"] = [s for s in exp.get("strengths") or [] if isinstance(s, dict) and s.get("quote") in ok_quotes]
         res["explanation"] = exp
     except Exception:  # noqa: BLE001
