@@ -194,3 +194,11 @@ def test_fallback_uses_backup_only_when_primary_fails():
         raise AssertionError("should raise")
     except RuntimeError as exc:
         assert "all providers failed" in str(exc)
+
+
+def test_missing_core_plus_listed_core_is_no_fit_only_if_main_requirement_is_the_listed_one():
+    main_listed = facts([req("Power BI", "mentioned", "Developed Power BI reports"), req("Snowflake", "none")])
+    assert run(main_listed)["strict"] == NO
+    other_listed = facts([req("Python", "used", "Built Python and SQL pipelines"),
+                          req("Snowflake", "none"), req("Power BI", "mentioned", "Developed Power BI reports")])
+    assert run(other_listed)["strict"] == PO

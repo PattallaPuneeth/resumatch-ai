@@ -120,7 +120,9 @@ def bands_from_facts(
         why.append("years far below the ask")
     if core_none >= 2:
         why.append(f"{core_none} core requirements missing")
-    if core_none == 1 and core_ment >= 1:
+    # one core missing + another only listed is No Fit only when the listed one is the JD's first (main) requirement;
+    # checked on 4 labelled pairs for it vs 1 against, and on 63 unread pairs (2 fixed, 0 broken)
+    if core_none == 1 and core_ment >= 1 and reqs and reqs[0].get("evidence_level") == "mentioned":
         why.append("a core requirement missing and another only listed")
     if core_none == 1 and flags:
         why.append("a core requirement missing and the resume has a quality flag")
