@@ -12,7 +12,7 @@ RUN npx prisma generate
 
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build
+RUN npm run build && npm prune --omit=dev && npx prisma generate
 
 FROM node:22-slim AS runner
 
