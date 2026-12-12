@@ -118,7 +118,11 @@ def bands_from_facts(
         why.append("different kind of work")
     if far_below:
         why.append("years far below the ask")
-    if core_none >= 2:
+    # 2+ core missing is No Fit only when at least half of the core is missing or a missing one is among the first
+    # 3 (main) requirements. Owner's #55/#56 re-check: strict Potential with a few specialised tools missing.
+    # Checked on 4 runs: 6 pair-answers fixed, 1 broken, none worse in any run; 63 unread pairs unchanged.
+    main_missing = any(q.get("evidence_level") == "none" for q in reqs[:3] if q.get("core"))
+    if core_none >= 2 and (core_none >= 0.5 * len(core) or main_missing):
         why.append(f"{core_none} core requirements missing")
     # one core missing + another only listed is No Fit only when the listed one is the JD's first (main) requirement;
     # checked on 4 labelled pairs for it vs 1 against, and on 63 unread pairs (2 fixed, 0 broken)

@@ -202,3 +202,13 @@ def test_missing_core_plus_listed_core_is_no_fit_only_if_main_requirement_is_the
     other_listed = facts([req("Python", "used", "Built Python and SQL pipelines"),
                           req("Snowflake", "none"), req("Power BI", "mentioned", "Developed Power BI reports")])
     assert run(other_listed)["strict"] == PO
+
+
+def test_two_core_missing_is_no_fit_only_if_half_missing_or_a_main_one_is_missing():
+    ok = [req(n, "used", "Built Python and SQL pipelines") for n in ("Python", "SQL", "Airflow", "dbt")]
+    main_missing = facts([req("Snowflake", "none"), req("Kafka", "none")] + ok)
+    assert run(main_missing)["strict"] == NO  # a main (first three) requirement is missing
+    late_missing = facts(ok[:3] + [req("Snowflake", "none"), req("Kafka", "none")] + ok[3:] + [req("Spark", "used", "Built Python and SQL pipelines")])
+    assert run(late_missing)["strict"] == PO  # 2 of 7 core missing, both outside the first three
+    half_missing = facts(ok[:2] + [req("Snowflake", "none"), req("Kafka", "none")])
+    assert run(half_missing)["strict"] == NO  # half the core is missing
