@@ -3,6 +3,7 @@
 import React from 'react';
 import { AnalysisResult, MatchResult } from '@/lib/apiClient';
 import { MatchVisualizer } from '@/components/MatchVisualizer';
+import { TwoModePanel } from '@/components/TwoModePanel';
 import { ScoreGauge } from '@/components/ui/ScoreGauge';
 import {
   Award,
@@ -152,6 +153,8 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
           </div>
         </div>
       </section>
+
+      {item1Result?.twoMode && <TwoModePanel twoMode={item1Result.twoMode} />}
 
       {/* 2. "How to read this" Helper Card */}
       <aside

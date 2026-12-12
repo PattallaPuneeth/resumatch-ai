@@ -161,16 +161,28 @@ def bands_from_facts(
 # Entry point: AI gives facts -> code gives both bands -> AI explains the checked result.
 # ---------------------------------------------------------------------------------------------
 
-EXPLAIN_SYSTEM_TWO = """You write the explanation a job seeker will read about how well their resume fits a job.
-You are given two final bands (strict and non-strict; do not change either), the checked requirement list
-(each already verified against the resume), and the reasons. Use ONLY these facts. Do not invent skills,
-years or employers. Use plain words a student understands. Do not mention JSON, code or scores.
-Reply with ONLY this JSON:
-{"summary": str (2-3 sentences: say what a strict reader decides and what a lenient reader decides, and why),
- "strengths": [str] (max 3, each tied to a quote from the resume),
- "gaps": [str] (max 4, each a concrete missing or weak requirement),
- "tips": [str] (max 3, honest, actionable; only things the person could truly do)}
-If the two bands are the same, say both readers agree."""
+EXPLAIN_SYSTEM_TWO = """You explain to a job seeker how well their resume fits a job. Write for a student: short plain words, no jargon, no code, no scores.
+You get FACTS as JSON: strict and non_strict (final bands; never change or doubt them), reasons, requirements
+(need, core, evidence_level owned|used|mentioned|none, quote, close_skill, quote_verified), years, eligibility.
+RULES
+- Use ONLY the facts. Never invent a skill, year, employer, tool, or reason. If a fact is missing, say it was not checked.
+- Quote the resume only from a requirement's "quote" and only when quote_verified is true. Never alter a quote.
+- evidence_level: owned/used = shown; mentioned = only listed, not shown in use; none = not found.
+- Strict reader = the JD's must-haves must really be shown. Say what it decided and the main reason (use reasons).
+- Lenient reader = accepts people who can learn quickly. Say what it decided and what it forgives (a close_skill or a small gap), only if the facts show it. If both bands are equal, say the two readers agree and why.
+- Name the missing core requirements in plain words. If quote_verified is false, say that item could not be confirmed.
+- one_change: the single most useful change that, per the facts, could raise a band (for example show a missing core requirement in a real project the person truly has). Never suggest claiming skills the person lacks. If the strict band is already Good Fit, or no change is supported by the facts, return null.
+- not_checked: one honest sentence: eligibility rules (location, visa, clearance) are assumed met unless the resume says otherwise, plus anything unverified or unknown.
+- Never promise a result, an interview, or a hiring outcome. Never give a percentage.
+Reply with ONLY valid JSON, no text outside it, no double quotes inside strings:
+{"summary": str (max 2 sentences),
+ "strict_reader": str (max 2 sentences: decision and why),
+ "lenient_reader": str (max 2 sentences: decision and what it forgives, or "agrees with the strict reader"),
+ "strengths": [{"need": str, "quote": str}] (max 3, verified quotes only),
+ "gaps": [{"need": str, "status": "missing"|"only listed"|"could not confirm", "core": bool}] (max 4, core first),
+ "one_change": str or null,
+ "tips": [str] (max 3, only things the person can truly do),
+ "not_checked": str}"""
 
 ELIGIBILITY_NOTE = (
     "Location, visa, work authorisation, clearance and licence rules are assumed to be met unless the resume says otherwise."
@@ -215,21 +227,62 @@ def groq_then_gemini(env: dict[str, str]) -> FallbackLLM:
     return FallbackLLM(pinned_llm(env, "groq"), pinned_llm(env, "gemini"))
 
 
+def fit_counts(reqs: list[dict[str, Any]]) -> dict[str, int]:
+    """Plain counts from the quote-checked list. No percentage: the bands come from bands_from_facts only."""
+    def shown(q: dict[str, Any]) -> bool:
+        return q.get("evidence_level") in ("owned", "used") or bool(q.get("accepted_alternative"))
+    core = [q for q in reqs if q.get("core")]
+    other = [q for q in reqs if not q.get("core")]
+    return {
+        "core_total": len(core), "core_shown": sum(shown(q) for q in core),
+        "core_only_listed": sum(q.get("evidence_level") == "mentioned" and not shown(q) for q in core),
+        "other_total": len(other), "other_shown": sum(shown(q) for q in other),
+        "could_not_confirm": sum(q.get("quote_verified") is False for q in reqs),
+    }
+
+
+def two_mode_env(path: str | None = None) -> dict[str, str]:
+    """Process environment plus the project's .env file (if there), so the worker finds the AI keys."""
+    import os
+    from pathlib import Path
+
+    env = dict(os.environ)
+    f = Path(path) if path else Path(__file__).resolve().parents[2] / ".env"
+    try:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                env.setdefault(k.strip(), v.strip().strip("\"'"))
+    except OSError:
+        pass
+    return env
+
+
 def _fallback_explanation(res: dict[str, Any], reqs: list[dict[str, Any]]) -> dict[str, Any]:
     """Plain explanation built in code, used when the explaining AI call fails. Every line is a checked fact."""
     shown = [q for q in reqs if q.get("evidence_level") in ("owned", "used") and q.get("quote")]
     missing = [q for q in reqs if q.get("evidence_level") in ("none", "mentioned")]
     same = res["strict"] == res["non_strict"]
+    why = "; ".join(res["why"])
     summary = (f"Both a strict and a lenient reader decide: {res['strict']}." if same else
                f"A strict reader decides {res['strict']}; a lenient reader decides {res['non_strict']}.")
-    if res["why"]:
-        summary += " Main reasons: " + "; ".join(res["why"]) + "."
+    if why:
+        summary += " Main reasons: " + why + "."
     return {
         "summary": summary,
-        "strengths": [f"{q.get('need')}: \"{q.get('quote')}\"" for q in shown[:3]],
-        "gaps": [f"{q.get('need')}: {'only listed' if q.get('evidence_level') == 'mentioned' else 'not shown in the resume'}"
-                 for q in missing[:4]],
+        "strict_reader": f"Strict reader: {res['strict']}." + (f" Reasons: {why}." if why else ""),
+        "lenient_reader": "Agrees with the strict reader." if same else f"Lenient reader: {res['non_strict']}.",
+        "strengths": [{"need": q.get("need"), "quote": q.get("quote")} for q in shown[:3]],
+        "gaps": sorted(
+            [{"need": q.get("need"),
+              "status": ("could not confirm" if q.get("quote_verified") is False else
+                         "only listed" if q.get("evidence_level") == "mentioned" else "missing"),
+              "core": bool(q.get("core"))} for q in missing],
+            key=lambda g: not g["core"])[:4],
+        "one_change": None,
         "tips": [],
+        "not_checked": res.get("eligibility_note", ELIGIBILITY_NOTE),
     }
 
 
@@ -275,13 +328,20 @@ def analyze_two_mode(resume: str, jd: str, *, llm, as_of: date | None = None, ru
     if contradicted and "resume says an eligibility item is not met" in first["why"]:
         res["eligibility_note"] = "The resume says an eligibility item is not met: " + "; ".join(
             str(e.get("item") or e.get("quote")) for e in contradicted)
+    res["fit"] = fit_counts(reqs)
+    res["years"] = facts.get("years")
     n = len(reqs)
     agree = len(answers) == 1 or all((a[1]["strict"], a[1]["non_strict"]) == (strict, non_strict) for a in answers)
     res["confidence"] = "low" if (n and first["unverified_quotes"] / n > 0.34) or n == 0 else ("high" if agree else "medium")
     try:
         payload = {"strict": strict, "non_strict": non_strict, "reasons": first["why"], "requirements": reqs,
                    "years": facts.get("years"), "eligibility": res["eligibility_note"]}
-        res["explanation"] = parse(llm(EXPLAIN_SYSTEM_TWO, json.dumps(payload, ensure_ascii=False)))
+        exp = parse(llm(EXPLAIN_SYSTEM_TWO, json.dumps(payload, ensure_ascii=False)))
+        if not isinstance(exp, dict) or not exp.get("summary"):
+            raise ValueError("explanation missing summary")
+        ok_quotes = {q["quote"] for q in reqs if q.get("quote_verified") and q.get("quote")}
+        exp["strengths"] = [s for s in exp.get("strengths") or [] if isinstance(s, dict) and s.get("quote") in ok_quotes]
+        res["explanation"] = exp
     except Exception:  # noqa: BLE001
         res["explanation"] = _fallback_explanation(res, reqs)
     return res

@@ -80,6 +80,7 @@ from ml.pipelines.matching.skill_gap import (
 )
 from ml.scoring.pipeline import assess_pair
 from ml.scoring.pipeline_v31 import VERSION as ITEM1_VERSION
+from ml.scoring.two_mode import analyze_two_mode, groq_then_gemini, two_mode_env
 from ml.storage.s3 import download_file
 from ml.utils.logging_setup import configure_logging
 from ml.utils.telemetry import init_telemetry, queue_carrier, record_match_metrics, stage_span
@@ -515,6 +516,24 @@ async def _process_embed_document(job: Job, token: str | None = None) -> dict[st
         raise e
 
 
+def _run_two_mode(resume_text: str, jd_text: str) -> dict[str, Any] | None:
+    """Strict and non-strict bands plus the explanation (AI-facts pipeline).
+
+    None when no AI key is set, it is switched off (TWO_MODE_ENABLED=0) or the AI is down;
+    the match then keeps only the older assessment."""
+    if os.environ.get("TWO_MODE_ENABLED", "1") == "0":
+        return None
+    env = two_mode_env()
+    if not any(k.startswith(("GROQ_API_KEY", "GEMINI_API_KEY")) and v for k, v in env.items()):
+        return None
+    try:
+        res = analyze_two_mode(resume_text, jd_text, llm=groq_then_gemini(env), runs=1)
+    except Exception:
+        logger.exception("Two-mode assessment failed; continuing without it")
+        return None
+    return None if res.get("source") == "unavailable" else res
+
+
 async def process_match_scoring(job: Job, token: str | None = None) -> dict[str, Any]:
     """Traced entry point; the span joins the backend request that enqueued the job."""
     with stage_span("job", carrier=queue_carrier(job.data), queue="match-scoring-queue"):
@@ -585,6 +604,10 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
             "withheld_reason": "Item 1 assessment could not be completed.",
             "limitations": ["Internal extraction error was recorded by the worker."],
         }
+
+    two_mode = await asyncio.to_thread(_run_two_mode, resume_raw_text, item1_jd)
+    if two_mode is not None:
+        item1_result["twoMode"] = two_mode
 
     # Build query text for lexical and semantic retrieval
     # The analyze UI sends only title + raw description, so requiredSkills is usually empty.

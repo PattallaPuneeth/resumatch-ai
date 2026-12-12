@@ -229,3 +229,22 @@ def test_page_requirements_are_the_quote_checked_list():
     assert rust["evidence_level"] == "none" and rust["quote_verified"] is False and rust["claimed_level"] == "owned"
     py = next(q for q in r["requirements"] if q["need"] == "Python")
     assert py["evidence_level"] == "used" and py["quote_verified"] is True
+
+
+def test_fit_counts_and_fallback_schema():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines"), req("Snowflake", "none"),
+               req("dbt", "mentioned", core=False)])
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([f]), as_of=AS_OF)
+    assert r["fit"] == {"core_total": 2, "core_shown": 1, "core_only_listed": 0, "other_total": 1, "other_shown": 0,
+                        "could_not_confirm": 1}  # dbt: "mentioned" with no quote cannot be verified
+    e = r["explanation"]
+    assert {"summary", "strict_reader", "lenient_reader", "strengths", "gaps", "one_change", "tips", "not_checked"} <= set(e)
+    assert e["gaps"][0] == {"need": "Snowflake", "status": "missing", "core": True}
+
+
+def test_ai_strength_with_unverified_quote_is_dropped():
+    exp = {"summary": "ok", "strict_reader": "s", "lenient_reader": "l", "gaps": [], "one_change": None, "tips": [],
+           "not_checked": "n",
+           "strengths": [{"need": "Python", "quote": "Built Python and SQL pipelines"}, {"need": "Rust", "quote": "made up"}]}
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD], explain=exp), as_of=AS_OF)
+    assert [s["need"] for s in r["explanation"]["strengths"]] == ["Python"]

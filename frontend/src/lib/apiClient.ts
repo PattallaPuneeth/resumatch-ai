@@ -274,7 +274,50 @@ export interface MatchResult {
   updatedAt: string;
 }
 
+export type FitBand = 'No Fit' | 'Potential Fit' | 'Good Fit';
+
+/** Strict and non-strict reading with a plain explanation (AI reads the facts, code sets the bands). */
+export interface TwoModeResult {
+  source: 'two_mode';
+  strict: FitBand;
+  non_strict: FitBand;
+  why: string[];
+  confidence: 'high' | 'medium' | 'low' | 'none';
+  unverified_quotes: number;
+  runs_used: number;
+  eligibility_note: string;
+  requirements: Array<{
+    need: string;
+    core: boolean;
+    evidence_level: 'owned' | 'used' | 'mentioned' | 'none';
+    quote: string | null;
+    close_skill: string | null;
+    accepted_alternative?: string | null;
+    quote_verified?: boolean;
+  }>;
+  fit: {
+    core_total: number;
+    core_shown: number;
+    core_only_listed: number;
+    other_total: number;
+    other_shown: number;
+    could_not_confirm: number;
+  };
+  explanation: {
+    summary: string;
+    strict_reader?: string;
+    lenient_reader?: string;
+    strengths: Array<{ need: string; quote: string }>;
+    gaps: Array<{ need: string; status: string; core: boolean }>;
+    one_change?: string | null;
+    tips: string[];
+    not_checked?: string;
+  } | null;
+}
+
 export interface Item1AssessmentResult {
+  /** Strict and non-strict reading; absent when the AI was unavailable. */
+  twoMode?: TwoModeResult;
   version: string;
   state: 'SCORED' | 'ABSTAIN';
   score: number | null;
