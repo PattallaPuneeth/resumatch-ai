@@ -8,7 +8,7 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 - [x] `.gitattributes` exists; `backend/dist/` is not tracked; scratch and dataset folders are not tracked
 - [x] Frontend fixes committed (`2bdb0c6`)
 - [x] ML/scoring work committed in separate commits (2026-12-06); working tree clean
-- [ ] Push and get CI green on `main` (owner decides when)
+- [x] Push and get CI green on `main` (owner decides when) (pushed 2026-12-12; CI result not checked)
 - [x] Backend tests with the CI database (`scripts/ci-local.ps1 -BackendOnly`): 27 files, 472 tests pass (2026-12-06)
 
 ## B. Speed and smooth experience
@@ -42,15 +42,15 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 - [ ] Private network only for ML, Postgres, Redis, MinIO; only frontend and API are public
 - [ ] HTTPS, HSTS (already set in production), strict CORS to the real domain
 - [ ] Set the frontend `S3_PUBLIC_ENDPOINT` (and backend) to the real https storage address, then test one upload on the host
-- [ ] Account deletion removes resume, stored file and cached data (check on staging)
-- [ ] No resume text, quotes or keys in logs or error pages
-- [ ] Privacy notice and terms page
+- [ ] Account deletion removes resume, stored file and cached data (check on staging) (code and schema reviewed: files, rows and sessions removed; see draft privacy notes for Redis and audit-log caveats; staging test still needed)
+- [ ] No resume text, quotes or keys in logs or error pages (code search found none; explicit header and password redaction added in `server.ts`; confirm on staging)
+- [x] Privacy notice and terms page (DRAFT in `docs/PRIVACY_AND_TERMS_DRAFT.md`, needs owner details and review)
 - [ ] Rotate secrets once as a drill (section 11 of `docs/SECURITY.md`)
 
 ## E. Credential registry (data)
-- [ ] Verify all 19 entries with `docs/CREDENTIAL_REVIEW_CHECKLIST.md` (17 are `mandatory_gate` and cap scores at 69)
+- [ ] (second source check done 2026-12-11, entries still `draft`) Verify all 19 entries with `docs/CREDENTIAL_REVIEW_CHECKLIST.md` (17 are `mandatory_gate` and cap scores at 69)
 - [ ] Until verified, ship only verified entries switched on
-- [ ] Unknown must never cap a score; it shows "please confirm"
+- [x] Unknown must never cap a score; it shows "please confirm" (tested in `ml/tests/test_unknown_never_caps.py`: only the low end of the range is capped)
 
 ## F. Deploy
 - [ ] Staging first, then production

@@ -20,6 +20,16 @@ import { eventsRoutes } from './routes/events.js';
 import { logJobSourceStatus } from './services/jobSource/factory.js';
 import { registerTracingHooks } from './telemetry.js';
 
+// Never let credentials reach the logs, even if a serializer starts including headers later.
+const LOG_REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'res.headers["set-cookie"]',
+  'req.body.password',
+  'req.body.newPassword',
+  'req.body.recoveryCode',
+];
+
 export function buildServer(options?: { onRoute?: (routeOptions: any) => void }): FastifyInstance {
   const isDev = env.NODE_ENV === 'development';
 
@@ -28,6 +38,7 @@ export function buildServer(options?: { onRoute?: (routeOptions: any) => void })
     logger: isDev
       ? {
           level: env.LOG_LEVEL,
+          redact: LOG_REDACT_PATHS,
           transport: {
             target: 'pino-pretty',
             options: {
@@ -39,6 +50,7 @@ export function buildServer(options?: { onRoute?: (routeOptions: any) => void })
         }
       : {
           level: env.LOG_LEVEL,
+          redact: LOG_REDACT_PATHS,
         },
   });
 
