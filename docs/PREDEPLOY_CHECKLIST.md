@@ -19,8 +19,8 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 - [ ] Size servers: `ml-worker` 2 GB, `ml` 1 GB or more, enough CPU for OCR (text p95 1.15 s but scans p95 75 s vs 8 s target)
 - [ ] Re-measure memory with concurrent jobs on the real host
 - [x] Mobile layout (375 px): landing, dashboard and analyze have no sideways overflow; Playwright e2e passes (10 tests: a11y, phone layout, upload + live status + match, session refresh)
-- [ ] Look at the results page on a phone with a long real result
-- [ ] Slow-network check (throttled) on upload and analyze
+- [x] Look at the results page on a phone with a long real result (375 px wide, long result: no sideways overflow, 2026-12-12)
+- [ ] Slow-network check (throttled; not possible with the current browser tools, test on a real phone or Chrome devtools) on upload and analyze
 
 ## C. Reliability
 - [ ] Postgres backups plus one restore test; Redis persistence decision; storage backup
@@ -38,7 +38,8 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 - [x] minio advisory IDs filled in `docs/SECURITY.md`
 - [ ] Decide on SEC-05 (CSP `unsafe-inline`), or move to nonces
 - [x] `minio` package removed (it was unused and carried open advisories); backend production audit is 0; 472 backend tests pass
-- [ ] Rebuild images on current base images and re-run Trivy; update Python packages (`urllib3`, `wheel`, `pip`, `starlette`, `transformers`, `Pillow`)
+- [x] Rebuilt images on fresh base images, OS packages upgraded, Pillow 11.1.0 -> 13.0.0 (2026-12-12; Trivy HIGH/CRITICAL with a fix: OS packages and Pillow cleared)
+- [ ] Still open from Trivy: `starlette`, `transformers`, `sentence-transformers`, `setuptools`, `wheel`, `semver`, `jaraco.context` in the ML image (private network only; `starlette` and the model libraries need a FastAPI / embedding re-test). In the Node images the findings are npm's own bundled packages (never run in production; the frontend start and the migrate step call `npx`, so npm stays) and dev tools (`vite`, `vitest`, `tinypool`) copied from the build stage
 - [ ] Private network only for ML, Postgres, Redis, MinIO; only frontend and API are public
 - [ ] HTTPS, HSTS (already set in production), strict CORS to the real domain
 - [ ] Set the frontend `S3_PUBLIC_ENDPOINT` (and backend) to the real https storage address, then test one upload on the host
