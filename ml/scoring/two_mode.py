@@ -92,8 +92,10 @@ def bands_from_facts(
     reqs, unverified = [], 0
     for q in facts.get("requirements") or []:
         q = dict(q)
+        q["quote_verified"] = True
         if q.get("evidence_level") in ("owned", "used", "mentioned") and not quote_ok(resume, q.get("quote", ""), quote_frac):
-            q["evidence_level"] = "none"
+            q["claimed_level"] = q["evidence_level"]  # what the AI said; shown only as "could not verify"
+            q["evidence_level"], q["quote_verified"] = "none", False
             unverified += 1
         reqs.append(q)
     core = [q for q in reqs if q.get("core")]
@@ -152,7 +154,7 @@ def bands_from_facts(
         non_strict = GO if (core and core_ok and gaps <= 1 and not short and not stale) else PO
     if ORDER.index(non_strict) < ORDER.index(strict):  # non-strict is never below strict
         non_strict = strict
-    return {"strict": strict, "non_strict": non_strict, "unverified_quotes": unverified, "why": why}
+    return {"strict": strict, "non_strict": non_strict, "unverified_quotes": unverified, "why": why, "requirements_checked": reqs}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -261,9 +263,10 @@ def analyze_two_mode(resume: str, jd: str, *, llm, as_of: date | None = None, ru
     non_strict = max(non_strict, strict, key=ORDER.index)
     # show the run that matches the final bands (closest), so the explanation matches the numbers
     facts, first = next((a for a in answers if (a[1]["strict"], a[1]["non_strict"]) == (strict, non_strict)), answers[0])
-    reqs = [
-        {k: q.get(k) for k in ("need", "core", "evidence_level", "quote", "close_skill")}
-        for q in facts.get("requirements") or []
+    reqs = [  # the quote-checked list: a claim whose quote failed shows as "none" with quote_verified False
+        {k: q.get(k) for k in ("need", "core", "evidence_level", "quote", "close_skill", "accepted_alternative",
+                               "quote_verified", "claimed_level")}
+        for q in first["requirements_checked"]
     ]
     res = {"source": "two_mode", "strict": strict, "non_strict": non_strict, "why": first["why"],
            "unverified_quotes": first["unverified_quotes"], "requirements": reqs,

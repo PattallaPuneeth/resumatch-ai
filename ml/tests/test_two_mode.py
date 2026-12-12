@@ -220,3 +220,12 @@ def test_non_strict_no_fit_needs_the_main_requirement_missing():
     assert run(first_missing)["non_strict"] == NO  # 2 of 3 core missing and the first one is missing
     first_shown = facts(base + [req("Snowflake", "none"), req("Kafka", "none")])
     assert run(first_shown)["non_strict"] == PO  # same gaps, but the main requirement is shown
+
+
+def test_page_requirements_are_the_quote_checked_list():
+    f = facts([req("Rust", "owned", "wrote production Rust services for years"), req("Python", "used", "Built Python and SQL pipelines")])
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([f]), as_of=AS_OF)
+    rust = next(q for q in r["requirements"] if q["need"] == "Rust")
+    assert rust["evidence_level"] == "none" and rust["quote_verified"] is False and rust["claimed_level"] == "owned"
+    py = next(q for q in r["requirements"] if q["need"] == "Python")
+    assert py["evidence_level"] == "used" and py["quote_verified"] is True
