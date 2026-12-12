@@ -142,7 +142,10 @@ def bands_from_facts(
         strict = PO
 
     unshown = [q for q in core if q.get("evidence_level") == "none" and not q.get("close_skill")]
-    if elig or same is False or far_below or (core and len(unshown) >= 0.5 * len(core)):
+    # no-fit for lenient reading needs half the core missing AND the JD's main (first) core item missing;
+    # checked on 3 runs: 7 pairs fixed, 1 broken; 63 unread pairs unchanged.
+    main_unshown = bool(core) and core[0].get("evidence_level") == "none"
+    if elig or same is False or far_below or (core and len(unshown) >= 0.5 * len(core) and main_unshown):
         non_strict = NO
     else:
         core_ok = all(q.get("evidence_level") in ("owned", "used") or q.get("accepted_alternative") for q in core)

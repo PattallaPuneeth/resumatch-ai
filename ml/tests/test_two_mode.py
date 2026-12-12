@@ -212,3 +212,11 @@ def test_two_core_missing_is_no_fit_only_if_half_missing_or_a_main_one_is_missin
     assert run(late_missing)["strict"] == PO  # 2 of 7 core missing, both outside the first three
     half_missing = facts(ok[:2] + [req("Snowflake", "none"), req("Kafka", "none")])
     assert run(half_missing)["strict"] == NO  # half the core is missing
+
+
+def test_non_strict_no_fit_needs_the_main_requirement_missing():
+    base = [req("Python", "used", "Built Python and SQL pipelines")]
+    first_missing = facts([req("Snowflake", "none"), req("Kafka", "none")] + base)
+    assert run(first_missing)["non_strict"] == NO  # 2 of 3 core missing and the first one is missing
+    first_shown = facts(base + [req("Snowflake", "none"), req("Kafka", "none")])
+    assert run(first_shown)["non_strict"] == PO  # same gaps, but the main requirement is shown
