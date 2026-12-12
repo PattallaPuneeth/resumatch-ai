@@ -101,3 +101,78 @@ def test_quote_check_ignores_spacing_and_case():
 def test_unknown_values_do_not_crash():
     r = run({"requirements": [], "years": None})
     assert r["strict"] in (NO, PO, GO) and r["non_strict"] in (NO, PO, GO)
+
+
+# ---- analyze_two_mode (fake AI, no network) ----
+import json as _json  # noqa: E402
+
+from ml.scoring.two_mode import PROMPT_V5, analyze_two_mode  # noqa: E402
+
+JD = "We need a data engineer with Python and SQL."
+
+
+def fake_llm(facts_list, explain=None):
+    """Return a callable that answers the facts prompt from facts_list (cycling) and the explain prompt."""
+    state = {"i": 0}
+
+    def llm(system, user):
+        if system == PROMPT_V5:
+            f = facts_list[state["i"] % len(facts_list)]
+            state["i"] += 1
+            return _json.dumps(f) if not isinstance(f, str) else f
+        if explain is None:
+            raise RuntimeError("explain down")
+        return _json.dumps(explain)
+
+    return llm
+
+
+GOOD = facts([req("Python", "used", "Built Python and SQL pipelines"), req("SQL", "owned", "Python and SQL pipelines")])
+ONE_MISSING = facts([req("Python", "used", "Built Python and SQL pipelines"), req("Snowflake", "none")])
+
+
+def test_entry_point_returns_both_bands_and_fallback_explanation():
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), as_of=AS_OF)
+    assert (r["strict"], r["non_strict"]) == (GO, GO)
+    assert r["explanation"]["summary"] and "assumed" in r["eligibility_note"]
+
+
+def test_entry_point_uses_ai_explanation_when_available():
+    expl = {"summary": "ok", "strengths": [], "gaps": [], "tips": []}
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD], expl), as_of=AS_OF)
+    assert r["explanation"] == expl
+
+
+def test_entry_point_retries_broken_json_once():
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm(["not json", GOOD]), as_of=AS_OF)
+    assert r["source"] == "two_mode" and r["strict"] == GO
+
+
+def test_entry_point_never_raises_when_ai_is_down():
+    def down(system, user):
+        raise RuntimeError("down")
+
+    r = analyze_two_mode(RESUME, JD, llm=down, as_of=AS_OF)
+    assert r["source"] == "unavailable" and r["strict"] is None and r["explanation"] is None
+
+
+def test_median_of_three_runs_takes_the_middle_band():
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD, ONE_MISSING, ONE_MISSING]), runs=3, as_of=AS_OF)
+    assert r["strict"] == PO and r["runs_used"] == 3 and r["confidence"] == "medium"
+
+
+def test_eligibility_contradiction_shows_in_note():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines")],
+              eligibility_contradicted=[{"item": "work authorisation", "quote": "Senior data engineer"}])
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([f]), as_of=AS_OF)
+    assert r["strict"] == NO and "work authorisation" in r["eligibility_note"]
+
+
+def test_empty_requirements_is_low_confidence():
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([facts([])]), as_of=AS_OF)
+    assert r["confidence"] == "low"
+
+
+def test_no_requirements_is_potential_in_both():
+    r = run(facts([]))
+    assert (r["strict"], r["non_strict"]) == (PO, PO)

@@ -12,6 +12,7 @@ The engine's own score did not help and is not used here.
 # ruff: noqa: E501  (the prompt text below is one long block on purpose)
 from __future__ import annotations
 
+import json
 import re
 from datetime import date
 from typing import Any
@@ -127,6 +128,8 @@ def bands_from_facts(
         why.append(f"last matching job ended more than {stale_years} years ago")
     if why:
         strict = NO
+    elif not reqs:
+        strict = PO  # the job names nothing concrete to check: cannot be Good or No Fit
     elif core_none == 0 and core_ment == 0 and gaps == 0 and not flags:
         strict = GO
     else:
@@ -141,3 +144,105 @@ def bands_from_facts(
     if ORDER.index(non_strict) < ORDER.index(strict):  # non-strict is never below strict
         non_strict = strict
     return {"strict": strict, "non_strict": non_strict, "unverified_quotes": unverified, "why": why}
+
+
+# ---------------------------------------------------------------------------------------------
+# Entry point: AI gives facts -> code gives both bands -> AI explains the checked result.
+# ---------------------------------------------------------------------------------------------
+
+EXPLAIN_SYSTEM_TWO = """You write the explanation a job seeker will read about how well their resume fits a job.
+You are given two final bands (strict and non-strict; do not change either), the checked requirement list
+(each already verified against the resume), and the reasons. Use ONLY these facts. Do not invent skills,
+years or employers. Use plain words a student understands. Do not mention JSON, code or scores.
+Reply with ONLY this JSON:
+{"summary": str (2-3 sentences: say what a strict reader decides and what a lenient reader decides, and why),
+ "strengths": [str] (max 3, each tied to a quote from the resume),
+ "gaps": [str] (max 4, each a concrete missing or weak requirement),
+ "tips": [str] (max 3, honest, actionable; only things the person could truly do)}
+If the two bands are the same, say both readers agree."""
+
+ELIGIBILITY_NOTE = (
+    "Location, visa, work authorisation, clearance and licence rules are assumed to be met unless the resume says otherwise."
+)
+
+
+def _median_band(bands: list[str]) -> str:
+    return ORDER[sorted(ORDER.index(b) for b in bands)[len(bands) // 2]]
+
+
+def pinned_llm(env: dict[str, str], provider: str = "groq"):
+    """One provider for every call, so repeat runs do not hop between different models."""
+    from ml.evalkit.ai_clean import Rotor
+
+    return Rotor(env, only=(provider,)).ask
+
+
+def _fallback_explanation(res: dict[str, Any], reqs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Plain explanation built in code, used when the explaining AI call fails. Every line is a checked fact."""
+    shown = [q for q in reqs if q.get("evidence_level") in ("owned", "used") and q.get("quote")]
+    missing = [q for q in reqs if q.get("evidence_level") in ("none", "mentioned")]
+    same = res["strict"] == res["non_strict"]
+    summary = (f"Both a strict and a lenient reader decide: {res['strict']}." if same else
+               f"A strict reader decides {res['strict']}; a lenient reader decides {res['non_strict']}.")
+    if res["why"]:
+        summary += " Main reasons: " + "; ".join(res["why"]) + "."
+    return {
+        "summary": summary,
+        "strengths": [f"{q.get('need')}: \"{q.get('quote')}\"" for q in shown[:3]],
+        "gaps": [f"{q.get('need')}: {'only listed' if q.get('evidence_level') == 'mentioned' else 'not shown in the resume'}"
+                 for q in missing[:4]],
+        "tips": [],
+    }
+
+
+def analyze_two_mode(resume: str, jd: str, *, llm, as_of: date | None = None, runs: int = 1) -> dict[str, Any]:
+    """Run the two-mode pipeline. `llm(system, user)` returns raw text; use pinned_llm() for steady results.
+
+    runs=3 asks the AI three times and takes the median band for each mode (steadier, not more accurate).
+    Returns both bands, the checked requirements, an eligibility note and an explanation.
+    Never raises on AI failure: it returns source="unavailable" with no bands.
+    """
+    from ml.evalkit.llm_judge import parse, redact, user_prompt
+
+    clean_resume = redact(resume)
+    answers: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for _ in range(max(1, runs)):
+        facts = None
+        for _attempt in (1, 2):  # one retry when the JSON is broken
+            try:
+                facts = parse(llm(PROMPT_V5, user_prompt(jd, resume)))
+                break
+            except Exception:  # noqa: BLE001
+                facts = None
+        if facts:
+            answers.append((facts, bands_from_facts(facts, clean_resume, as_of=as_of)))
+    if not answers:
+        return {"source": "unavailable", "strict": None, "non_strict": None, "confidence": "none",
+                "eligibility_note": ELIGIBILITY_NOTE, "requirements": [], "explanation": None, "why": []}
+
+    strict = _median_band([a[1]["strict"] for a in answers])
+    non_strict = _median_band([a[1]["non_strict"] for a in answers])
+    non_strict = max(non_strict, strict, key=ORDER.index)
+    # show the run that matches the final bands (closest), so the explanation matches the numbers
+    facts, first = next((a for a in answers if (a[1]["strict"], a[1]["non_strict"]) == (strict, non_strict)), answers[0])
+    reqs = [
+        {k: q.get(k) for k in ("need", "core", "evidence_level", "quote", "close_skill")}
+        for q in facts.get("requirements") or []
+    ]
+    res = {"source": "two_mode", "strict": strict, "non_strict": non_strict, "why": first["why"],
+           "unverified_quotes": first["unverified_quotes"], "requirements": reqs,
+           "eligibility_note": ELIGIBILITY_NOTE, "runs_used": len(answers)}
+    contradicted = [e for e in facts.get("eligibility_contradicted") or [] if isinstance(e, dict)]
+    if contradicted and "resume says an eligibility item is not met" in first["why"]:
+        res["eligibility_note"] = "The resume says an eligibility item is not met: " + "; ".join(
+            str(e.get("item") or e.get("quote")) for e in contradicted)
+    n = len(reqs)
+    agree = len(answers) == 1 or all((a[1]["strict"], a[1]["non_strict"]) == (strict, non_strict) for a in answers)
+    res["confidence"] = "low" if (n and first["unverified_quotes"] / n > 0.34) or n == 0 else ("high" if agree else "medium")
+    try:
+        payload = {"strict": strict, "non_strict": non_strict, "reasons": first["why"], "requirements": reqs,
+                   "years": facts.get("years"), "eligibility": res["eligibility_note"]}
+        res["explanation"] = parse(llm(EXPLAIN_SYSTEM_TWO, json.dumps(payload, ensure_ascii=False)))
+    except Exception:  # noqa: BLE001
+        res["explanation"] = _fallback_explanation(res, reqs)
+    return res
