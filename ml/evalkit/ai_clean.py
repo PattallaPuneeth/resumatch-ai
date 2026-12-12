@@ -51,7 +51,7 @@ _lock = threading.Lock()
 
 def build_pool(env: dict[str, str]) -> list[tuple[str, str, str]]:
     pool = []
-    for i in range(1, 13):
+    for i in range(1, 31):
         if env.get(f"OPENAI_API_KEY{i}"):
             pool.append(("openai", f"o{i}", env[f"OPENAI_API_KEY{i}"]))
         if env.get(f"GEMINI_API_KEY{i}"):
