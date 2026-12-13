@@ -38,3 +38,13 @@ Bar: gain on the 108 both-label pairs, no job group worse, old single labels and
 - ACCEPTED: strict Good Fit ignores non-core items that are only listed (a missing one still blocks). Strict 71->80, no group worse, Groq unchanged, sealed 63: strict matches label 51->54. Cost: 2 old single-label pairs now fall outside range.
 - Rejected: strict Good allows 1 missing non-core (+4 but old single -2, groq -3, groups 4 up/3 down); stale 3..9 (no gain); remove rule C (+1, noise); close skill counts as missing (lenient +1, old single -4); everything else 0 or negative.
 - The other rules are at a local optimum for this data: nothing else passed.
+
+## Re-read of 323 pairs (pairs_47 excluded) with reader prompt v6 and the frozen rules (2026-12-14)
+Rules frozen at b620f08 BEFORE the agents ran. 33 Sonnet agents read facts only (no bands, no labels).
+| Facts from | 108 both-label strict | lenient | owner-reviewed 64 strict / lenient | sealed 63 (unseen) inside range |
+|---|---|---|---|---|
+| old prompt v5 facts (the rules were tuned on these, so optimistic) | 80 (74%) | 72 (66%) | 46 / 39 | 60 (95%) |
+| NEW prompt v6 facts (clean test) | 76 (70%) | 62 (57%) | 45 / 31 | 58 (92%) |
+- Decision: prompt v6 is NOT better. Lenient drops 10 pairs; v6 says "different role" 11 times vs 7 (more Potential -> No Fit in lenient).
+- The honest estimate for new data is the v6 row: about 70% strict, about 57% lenient, from the weaker fit of rules to facts they were not tuned on.
+- Single labels (191 older): 170 (v6) vs 171 (v5) inside range.
