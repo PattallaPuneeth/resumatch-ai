@@ -25,3 +25,9 @@ Key: 108 pairs with both strict and lenient labels (44 earlier + the owner's rev
 - pairs_47 may have been used for older engine versions. It scores very low (36%): the engine says No Fit for 14 pairs the labeller called Potential and for 11 called Good. Likely a different labelling standard or a fact-reading gap; needs the owner to look at those 47.
 - Single labels give "inside the range", an easier test than exact match.
 - Unverified: rules were fitted on the owner's 64; fresh gain is only +5 pairs.
+
+## Test: AI decides the lenient band (Claude agents, principles from the owner's notes)
+- Owner-reviewed 64: lenient exact 46/64 with the AI, 39/64 with the counting rule. Optimistic: the principles were written from these same notes.
+- Unseen sealed 63: label inside [strict..lenient] 59/63 for both; lenient equals the label 54 (AI) vs 56 (rule). No gain on unseen pairs.
+- The AI moved 21 pairs from Potential Fit down to No Fit and 7 up to Good Fit.
+- Decision: NOT adopted. Gain shows only on the data the principles came from; no gain on unseen. Costs one more AI call per match.
