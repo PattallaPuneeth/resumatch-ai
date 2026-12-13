@@ -81,7 +81,7 @@ def main() -> int:
     with open(ROOT / a.out, "w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
-        for s, r in keep:
+        for _s, r in keep:
             w.writerow({**r, "hide_guess": "1", "is_random": "0", "reasons": "[]", "engine_flags": ""})
     print(f"wrote {a.out}: {len(keep)} pairs over {len(per)} jobs; cleaned score range "
           f"{min(s for s, _ in keep)}..{max(s for s, _ in keep)}")

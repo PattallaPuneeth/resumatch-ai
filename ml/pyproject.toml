@@ -18,6 +18,12 @@ ignore = []
 "tests/**" = ["E501"]
 "eval/generate_dataset_100.py" = ["E501"]
 "eval/parsing_accuracy.py" = ["E501"]
+# Offline labelling/evaluation tools (not shipped in the service); long prompt and report strings.
+"evalkit/**" = ["E501"]
+# AI-step modules carry the model prompts as long string literals; wrapping would change the prompt text.
+"scoring/skill_evidence.py" = ["E501"]
+"scoring/hybrid.py" = ["E501"]
+"scoring/clean_adapter.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"

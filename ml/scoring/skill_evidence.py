@@ -25,7 +25,7 @@ from typing import Any
 from ml.scoring.units import Hit, ResumeIndex, Unit, UnitResult
 
 DEPTH_CREDIT = {"none": 0.0, "mentioned": 0.15, "used": 0.5, "owned": 1.0}
-TRANSFER_MAX = 0.70   # having a close skill is never as good as having the skill itself
+TRANSFER_MAX = 0.70  # having a close skill is never as good as having the skill itself
 MAX_RESUME_CHARS = 9000
 
 # (skill you have, skill the job wants) -> closeness 0..1. Direction matters. Owner's examples first.
@@ -65,10 +65,24 @@ _both("spark", "pyspark", 0.95)
 _both("tableau", "power bi", 0.85)
 _both("ansible", "terraform", 0.35)
 
-_ALIAS = {"js": "javascript", "ts": "typescript", "nodejs": "node.js", "node": "node.js", "postgres": "postgresql",
-          "k8s": "kubernetes", "mongo": "mongodb", "powerbi": "power bi", "react.js": "react", "reactjs": "react",
-          "vue": "vue.js", "amazon web services": "aws", "microsoft azure": "azure", "google cloud": "gcp",
-          "dotnet": ".net", "c sharp": "c#"}
+_ALIAS = {
+    "js": "javascript",
+    "ts": "typescript",
+    "nodejs": "node.js",
+    "node": "node.js",
+    "postgres": "postgresql",
+    "k8s": "kubernetes",
+    "mongo": "mongodb",
+    "powerbi": "power bi",
+    "react.js": "react",
+    "reactjs": "react",
+    "vue": "vue.js",
+    "amazon web services": "aws",
+    "microsoft azure": "azure",
+    "google cloud": "gcp",
+    "dotnet": ".net",
+    "c sharp": "c#",
+}
 
 SYSTEM = """You judge how deeply a resume really shows each job requirement, and whether a close skill covers a missing one.
 Rules:
@@ -107,15 +121,21 @@ def table_closeness(have: str, want: str) -> float | None:
 
 def build_user(requirements: Sequence[dict[str, Any]], resume_text: str) -> str:
     lines = [f"{i}: {q.get('skill', '')}" for i, q in enumerate(requirements, 1)]
-    ids = "\n".join(f"r{l}" for l in lines)
-    return f"REQUIREMENTS\n{ids}\n\nRESUME (data)\n<<<DATA\n{resume_text[:MAX_RESUME_CHARS]}\nDATA>>>"
+    ids = "\n".join(f"r{ln}" for ln in lines)
+    return (
+        f"REQUIREMENTS\n{ids}\n\nRESUME (data)\n<<<DATA\n{resume_text[:MAX_RESUME_CHARS]}\nDATA>>>"
+    )
 
 
 def _literal(skill: str, text: str) -> bool:
-    return bool(re.search(rf"(?<![A-Za-z0-9]){re.escape(norm_skill(skill))}(?![A-Za-z0-9])", text.lower()))
+    return bool(
+        re.search(rf"(?<![A-Za-z0-9]){re.escape(norm_skill(skill))}(?![A-Za-z0-9])", text.lower())
+    )
 
 
-def verify(requirements: Sequence[dict[str, Any]], raw_items: Sequence[dict[str, Any]], resume_text: str) -> dict[str, dict[str, Any]]:
+def verify(
+    requirements: Sequence[dict[str, Any]], raw_items: Sequence[dict[str, Any]], resume_text: str
+) -> dict[str, dict[str, Any]]:
     """Check quotes against the resume and compute each requirement's credit. Key = normalised skill."""
     flat = _flat(resume_text)
     by_id = {str(it.get("id", "")).lower(): it for it in raw_items if isinstance(it, dict)}
@@ -131,7 +151,11 @@ def verify(requirements: Sequence[dict[str, Any]], raw_items: Sequence[dict[str,
             notes.append("quote not found in resume: depth lowered")
             depth = "mentioned" if _literal(skill, resume_text) else "none"
             quote = ""
-        if depth == "mentioned" and not _literal(skill, resume_text) and not (quote and _flat(quote) in flat):
+        if (
+            depth == "mentioned"
+            and not _literal(skill, resume_text)
+            and not (quote and _flat(quote) in flat)
+        ):
             notes.append("skill not written anywhere: depth none")
             depth = "none"
         direct = DEPTH_CREDIT[depth]
@@ -153,10 +177,17 @@ def verify(requirements: Sequence[dict[str, Any]], raw_items: Sequence[dict[str,
                 notes.append("transfer not verified: ignored")
         credit = max(direct, t_credit)
         out[norm_skill(skill)] = {
-            "skill": skill, "depth": depth, "quote": quote, "direct_credit": direct,
-            "transfer_from": t_from if t_credit else None, "transfer_quote": t_quote,
-            "closeness": round(t_close, 2), "transfer_credit": round(t_credit, 3),
-            "credit": round(credit, 3), "reason": str(it.get("reason", ""))[:120], "notes": notes,
+            "skill": skill,
+            "depth": depth,
+            "quote": quote,
+            "direct_credit": direct,
+            "transfer_from": t_from if t_credit else None,
+            "transfer_quote": t_quote,
+            "closeness": round(t_close, 2),
+            "transfer_credit": round(t_credit, 3),
+            "credit": round(credit, 3),
+            "reason": str(it.get("reason", ""))[:120],
+            "notes": notes,
         }
     return out
 
@@ -170,15 +201,21 @@ def _parse_items(txt: str, n: int) -> list[dict[str, Any]]:
     obj, _ = json.JSONDecoder().raw_decode(t[s:])
     if isinstance(obj, dict):
         lists = [v for v in obj.values() if isinstance(v, list)]
-        obj = obj.get("items") if isinstance(obj.get("items"), list) else (lists[0] if lists else [])
+        obj = (
+            obj.get("items") if isinstance(obj.get("items"), list) else (lists[0] if lists else [])
+        )
     items = [x for x in obj if isinstance(x, dict) and "id" in x]
     if len(items) < max(1, n // 2):
         raise ValueError(f"only {len(items)} of {n} items")
     return items
 
 
-def judge(ask: Callable[[str, str], str], requirements: Sequence[dict[str, Any]], resume_text: str,
-          cache_dir: Path | None = None) -> dict[str, dict[str, Any]]:
+def judge(
+    ask: Callable[[str, str], str],
+    requirements: Sequence[dict[str, Any]],
+    resume_text: str,
+    cache_dir: Path | None = None,
+) -> dict[str, dict[str, Any]]:
     """One AI call per pair (cached by the exact requirements + resume). `ask(system, user) -> JSON text`."""
     reqs = [q for q in requirements if isinstance(q, dict) and q.get("skill")]
     if not reqs:
@@ -206,13 +243,19 @@ def judge(ask: Callable[[str, str], str], requirements: Sequence[dict[str, Any]]
     return verify(reqs, items, resume_text)
 
 
-_UNIT = re.compile(r"^\s*(?:-\s*)?(?:Required|Preferred)\s*:\s*(.*?)(?:\s*\(or\s+(.*)\))?\s*$", re.S | re.I)
+_UNIT = re.compile(
+    r"^\s*(?:-\s*)?(?:Required|Preferred)\s*:\s*(.*?)(?:\s*\(or\s+(.*)\))?\s*$", re.S | re.I
+)
 
 
-def make_override(judged: dict[str, dict[str, Any]]) -> Callable[[Sequence[Unit], ResumeIndex], dict[str, UnitResult]]:
+def make_override(
+    judged: dict[str, dict[str, Any]],
+) -> Callable[[Sequence[Unit], ResumeIndex], dict[str, UnitResult]]:
     """Hook for assess_pair: replace a requirement's word-match credit by the depth/transfer credit (raise OR lower)."""
 
-    def override(units: Sequence[Unit], index: ResumeIndex) -> dict[str, tuple[Fraction, tuple[Hit, ...]]]:
+    def override(
+        units: Sequence[Unit], index: ResumeIndex
+    ) -> dict[str, tuple[Fraction, tuple[Hit, ...]]]:
         out: dict[str, tuple[Fraction, tuple[Hit, ...]]] = {}
         flat_index = index.text
         for u in units:
@@ -229,8 +272,17 @@ def make_override(judged: dict[str, dict[str, Any]]) -> Callable[[Sequence[Unit]
                 pos = flat_index.lower().find(quote.lower()[:40])
                 if pos < 0:
                     pos = 0
-                hits = (Hit(j["depth"] if j["depth"] != "none" else "transfer", quote, pos, pos + len(quote),
-                            "experience", 1.0, "Direct" if j["depth"] in ("used", "owned") else "Possible"),)
+                hits = (
+                    Hit(
+                        j["depth"] if j["depth"] != "none" else "transfer",
+                        quote,
+                        pos,
+                        pos + len(quote),
+                        "experience",
+                        1.0,
+                        "Direct" if j["depth"] in ("used", "owned") else "Possible",
+                    ),
+                )
             elif credit > 0:
                 hits = (Hit(j["depth"], j["skill"], 0, len(j["skill"]), "skills", 1.0, "Possible"),)
             out[u.id] = (credit, hits)

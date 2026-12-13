@@ -74,7 +74,8 @@ def _alias_hit(alias: dict[str, Any], text: str, context: str | None = None) -> 
 
     Short aliases are case-sensitive. An alias with `requires_context_terms` only counts when one of
     those words also appears in `context` (default: the same text), so "CA" in "Sunnyvale, CA" is
-    not read as Chartered Accountant. A state code written after a comma ("San Jose, CA") never counts.
+    not read as Chartered Accountant. A state code written after a comma
+    ("San Jose, CA") never counts.
     """
     word = alias["text"]
     found = False
@@ -150,10 +151,7 @@ def _resume_credentials(resume: str) -> list[CredentialFact]:
     for entry in _registry():
         for stage in entry["stages"]:
             hit = any(re.search(p, resume) for p in stage["cue_patterns"]) or any(
-                _alias_hit(a, resume)
-                if stage["ordinal"] == 1
-                else False
-                for a in entry["aliases"]
+                _alias_hit(a, resume) if stage["ordinal"] == 1 else False for a in entry["aliases"]
             )
             if hit:
                 facts.append(CredentialFact(entry["credential_id"], stage["ordinal"]))
@@ -259,6 +257,7 @@ def assess_pair_v30(resume_text: str, jd_text: str, *, as_of: date | None = None
     ]
     years = None
     if years_res.required_years is not None and years_res.required_years > 0:
+
         def dec(v: object) -> F | None:
             return None if v is None else F(str(v))
 

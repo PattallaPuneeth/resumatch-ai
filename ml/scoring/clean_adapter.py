@@ -22,13 +22,30 @@ from ml.scoring.units import ResumeIndex, Unit
 TECH = {"software_it", "data_ai"}
 FIELD_CAP = 35
 
-_DM = re.compile(r"\b(seo|sem|ppc|social media|content marketing|digital marketing|google ads|google analytics|"
-                 r"meta ads|facebook ads|linkedin ads|email marketing|performance marketing|marketing automation|"
-                 r"ads manager|brand marketing)\b", re.I)
-_SALES = re.compile(r"\b(sales|business development|account manag\w*|lead generation|cold call\w*|solution selling|"
-                    r"key account|territory|quota|prospecting|channel partner\w*)\b", re.I)
-_GENERIC = {"communication", "teamwork", "team player", "leadership", "management", "analysis", "skills",
-            "experience", "problem solving", "time management", "organization"}
+_DM = re.compile(
+    r"\b(seo|sem|ppc|social media|content marketing|digital marketing|google ads|google analytics|"
+    r"meta ads|facebook ads|linkedin ads|email marketing|performance marketing|marketing automation|"
+    r"ads manager|brand marketing)\b",
+    re.I,
+)
+_SALES = re.compile(
+    r"\b(sales|business development|account manag\w*|lead generation|cold call\w*|solution selling|"
+    r"key account|territory|quota|prospecting|channel partner\w*)\b",
+    re.I,
+)
+_GENERIC = {
+    "communication",
+    "teamwork",
+    "team player",
+    "leadership",
+    "management",
+    "analysis",
+    "skills",
+    "experience",
+    "problem solving",
+    "time management",
+    "organization",
+}
 
 
 def job_text(j: dict[str, Any], *, with_title: bool = False) -> str:
@@ -48,8 +65,11 @@ def job_text(j: dict[str, Any], *, with_title: bool = False) -> str:
 
 
 def resume_text(r: dict[str, Any]) -> str:
-    lines = [f"Summary: {r.get('level', '')} {r.get('field', '')}, {r.get('total_years')} years of experience",
-             "Skills: " + ", ".join(str(x) for x in r.get("skills", [])), "Experience:"]
+    lines = [
+        f"Summary: {r.get('level', '')} {r.get('field', '')}, {r.get('total_years')} years of experience",
+        "Skills: " + ", ".join(str(x) for x in r.get("skills", [])),
+        "Experience:",
+    ]
     for ro in r.get("roles", []):
         if isinstance(ro, dict):
             lines.append(f"- {ro.get('title', '')} ({ro.get('years')} years): {ro.get('did', '')}")
@@ -70,8 +90,9 @@ def _subfield(texts: Sequence[str]) -> str | None:
 
 
 def job_subfield(j: dict[str, Any]) -> str | None:
-    parts = [str(j.get("title", ""))] * 2 + [str(q.get("skill", "")) for q in j.get("requirements", [])
-                                             if isinstance(q, dict)]
+    parts = [str(j.get("title", ""))] * 2 + [
+        str(q.get("skill", "")) for q in j.get("requirements", []) if isinstance(q, dict)
+    ]
     return _subfield(parts)
 
 
@@ -92,7 +113,9 @@ def field_cap(score: int, j: dict[str, Any], r: dict[str, Any]) -> int:
     return score
 
 
-_UNIT = re.compile(r"^\s*(?:-\s*)?(?:Required|Preferred)\s*:\s*(.*?)(?:\s*\(or\s+(.*)\))?\s*$", re.S | re.I)
+_UNIT = re.compile(
+    r"^\s*(?:-\s*)?(?:Required|Preferred)\s*:\s*(.*?)(?:\s*\(or\s+(.*)\))?\s*$", re.S | re.I
+)
 
 
 def _terms(unit_text: str) -> list[str]:
@@ -109,7 +132,9 @@ def _terms(unit_text: str) -> list[str]:
     return out[:8]
 
 
-def close_skill_matcher(units: Sequence[Unit], index: ResumeIndex) -> dict[str, tuple[llm_match.MeaningEvidence, ...]]:
+def close_skill_matcher(
+    units: Sequence[Unit], index: ResumeIndex
+) -> dict[str, tuple[llm_match.MeaningEvidence, ...]]:
     """Fix 3: find the skill or a close skill written in the resume; give a verified quote."""
     text = index.text
     found: dict[str, tuple[llm_match.MeaningEvidence, ...]] = {}
@@ -132,7 +157,7 @@ def close_skill_matcher(units: Sequence[Unit], index: ResumeIndex) -> dict[str, 
     return found
 
 
-MUST_BIG = 0.12      # a required skill is "major" when it carries at least this share of the weight
+MUST_BIG = 0.12  # a required skill is "major" when it carries at least this share of the weight
 MUST_MISSING = 0.60  # cap when this share of the major required weight has no evidence
 MUST_CAP = 35
 
@@ -140,8 +165,11 @@ MUST_CAP = 35
 def must_have_cap(score: int, units: Sequence[dict[str, Any]]) -> int:
     """Cap the score when the biggest required skills are mostly missing (nice-to-haves cannot make up)."""
     total = sum(float(u["weight"]) for u in units) or 1.0
-    major = [u for u in units if str(u.get("cue", "")).lower() == "required"
-             and float(u["weight"]) / total >= MUST_BIG]
+    major = [
+        u
+        for u in units
+        if str(u.get("cue", "")).lower() == "required" and float(u["weight"]) / total >= MUST_BIG
+    ]
     if len(major) < 2:
         return score
     w = sum(float(u["weight"]) for u in major)
@@ -150,18 +178,30 @@ def must_have_cap(score: int, units: Sequence[dict[str, Any]]) -> int:
 
 
 def score(
-    job: dict[str, Any], resume: dict[str, Any], resume_raw: str, *, as_of: date,
-    fix_title: bool = True, fix_field: bool = True, fix_close: bool = True, use_raw_resume: bool = True,
-    fix_must: bool = True, judged: dict[str, dict[str, Any]] | None = None,
+    job: dict[str, Any],
+    resume: dict[str, Any],
+    resume_raw: str,
+    *,
+    as_of: date,
+    fix_title: bool = True,
+    fix_field: bool = True,
+    fix_close: bool = True,
+    use_raw_resume: bool = True,
+    fix_must: bool = True,
+    judged: dict[str, dict[str, Any]] | None = None,
 ) -> int:
     """Raw engine score (0-100) for one cleaned pair, with the chosen fixes switched on.
 
     judged = result of skill_evidence.judge(): depth + transfer credit per requirement. When given it
     replaces the word-match credit and the close-skill word match (the AI judgement covers both)."""
     from ml.scoring.skill_evidence import make_override
+
     out = P.assess_pair(
         resume_raw if use_raw_resume else resume_text(resume),
-        job_text(job, with_title=not fix_title), as_of=as_of, thin_floor=False, drop_boilerplate=False,
+        job_text(job, with_title=not fix_title),
+        as_of=as_of,
+        thin_floor=False,
+        drop_boilerplate=False,
         matcher=close_skill_matcher if (fix_close and judged is None) else None,
         credit_override=make_override(judged) if judged is not None else None,
     )

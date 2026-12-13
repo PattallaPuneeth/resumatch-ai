@@ -88,7 +88,8 @@ def assess_pair(
 ) -> dict[str, Any]:
     """Score a resume-job pair using the v3.2 deterministic scoring engine.
 
-    credit_override(units, index) -> {unit_id: (credit, hits)} replaces the word-match credit of those
+    credit_override(units, index) -> {unit_id: (credit, hits)} replaces the word-match credit of
+    those
     units (it can raise or lower it); used by the evidence-depth + skill-transfer step.
 
     thin_floor=False lets a thin job post score below 40 (the hybrid pipeline decides what to do
@@ -111,7 +112,8 @@ def assess_pair(
         over = credit_override(tuple(r.unit for r in results), index)
         results = [
             U.UnitResult(r.unit, min(F(1), over[r.unit.id][0]), over[r.unit.id][1], r.missing)
-            if r.unit.id in over else r
+            if r.unit.id in over
+            else r
             for r in results
         ]
 
@@ -119,6 +121,7 @@ def assess_pair(
     if matcher is not None and results:
         try:
             from ml.scoring import llm_match
+
             unmet = tuple(r.unit for r in results if r.credit < llm_match.UNMET_BELOW)
             found = matcher(unmet, index)
             if found:
@@ -134,10 +137,7 @@ def assess_pair(
     for r in results:
         unit_res_map[r.unit.id] = r
         u_text_low = r.unit.text.lower()
-        is_gen = (
-            r.unit.mass < idf_thresh
-            or any(gt in u_text_low for gt in generic_terms)
-        )
+        is_gen = r.unit.mass < idf_thresh or any(gt in u_text_low for gt in generic_terms)
         base_w = float(U.CUE_WEIGHT[r.unit.cue]) * float(r.unit.mass)
         req_units.append(
             U.RequirementUnit(

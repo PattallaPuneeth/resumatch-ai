@@ -18,9 +18,9 @@ from ml.scoring import pipeline_v32 as P
 csv.field_size_limit(10**9)
 B = ["No Fit", "Potential Fit", "Good Fit"]
 VARIANTS = [
-    ("before any fix", dict(fix_title=False, fix_field=False, fix_close=False, fix_must=False)),
-    ("fixes 1-3 + one-quote-once", dict(fix_title=True, fix_field=True, fix_close=True, fix_must=False)),
-    ("+ must-have rule = everything", dict(fix_title=True, fix_field=True, fix_close=True, fix_must=True)),
+    ("before any fix", {"fix_title": False, "fix_field": False, "fix_close": False, "fix_must": False}),
+    ("fixes 1-3 + one-quote-once", {"fix_title": True, "fix_field": True, "fix_close": True, "fix_must": False}),
+    ("+ must-have rule = everything", {"fix_title": True, "fix_field": True, "fix_close": True, "fix_must": True}),
 ]
 
 

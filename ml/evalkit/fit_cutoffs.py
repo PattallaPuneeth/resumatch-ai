@@ -27,7 +27,7 @@ def _one(r: dict[str, str]) -> dict[str, object] | None:
     j, rs = cached("job", r["job_description_text"]), cached("resume", r["resume_text"])
     if not j or not rs or "_error" in j or "_error" in rs:
         return None
-    kw = dict(as_of=ASOF, fix_title=True, fix_field=True, fix_close=True)
+    kw = {"as_of": ASOF, "fix_title": True, "fix_field": True, "fix_close": True}
     return {"id": r["pair_id"], "label": r["human_label"],
             "job": hashlib.sha1(r["job_description_text"].encode()).hexdigest()[:8],
             "A": C.score(j, rs, r["resume_text"], fix_must=False, **kw),

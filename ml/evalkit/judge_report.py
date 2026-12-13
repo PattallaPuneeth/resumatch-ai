@@ -57,7 +57,7 @@ def main() -> int:
     rows = load(args.pairs)
     truth = {r["pair_id"]: r["human_label"] for r in rows}
     n = len(truth)
-    print(f"labels: " + ", ".join(f"{b} {sum(1 for v in truth.values() if v == b)}" for b in B))
+    print("labels: " + ", ".join(f"{b} {sum(1 for v in truth.values() if v == b)}" for b in B))
     print(f"always answering 'No Fit' would be right {sum(1 for v in truth.values() if v == 'No Fit') / n:.0%} (so look at the per-class lines)")
     report("rules engine v3.2", truth, {r["pair_id"]: r["engine_band"] for r in rows})
     for j in args.judge:

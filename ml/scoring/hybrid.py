@@ -45,7 +45,9 @@ def _contains(resume: str, quote: str) -> bool:
     return len(q) >= 3 and q in r
 
 
-def verify_requirements(resume: str, reqs: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+def verify_requirements(
+    resume: str, reqs: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], int]:
     """Downgrade any 'met'/'partly' item whose quote is not really in the resume."""
     out, bad = [], 0
     for q in reqs or []:
@@ -63,7 +65,10 @@ def verify_requirements(resume: str, reqs: list[dict[str, Any]]) -> tuple[list[d
 def _digest(eng: dict[str, Any]) -> dict[str, Any]:
     return {
         "engine_score": eng.get("raw_score"),
-        "seniority": {k: eng["seniority"].get(k) for k in ("jd_level", "resume_level", "delta", "reason_codes")},
+        "seniority": {
+            k: eng["seniority"].get(k)
+            for k in ("jd_level", "resume_level", "delta", "reason_codes")
+        },
         "years": {k: eng["years"].get(k) for k in ("required", "candidate")},
         "failed_gates": [g["label"] for g in eng.get("gates", []) if g["status"] == "FAIL"],
         "engine_units": [
@@ -80,7 +85,13 @@ def decide(ai: dict[str, Any], eng: dict[str, Any], bad_quotes: int, n_reqs: int
     if verdict is None:  # AI gave nothing usable -> engine only
         score = eng.get("raw_score")
         v = pipeline_v32.band_for(int(score)) if score is not None else "Potential Fit"
-        return {"bands": [v], "middle": False, "confidence": "low", "source": "engine_only", "notes": ["AI unavailable"]}
+        return {
+            "bands": [v],
+            "middle": False,
+            "confidence": "low",
+            "source": "engine_only",
+            "notes": ["AI unavailable"],
+        }
 
     bands = [verdict]
     same_field = ai.get("same_field")
@@ -92,8 +103,16 @@ def decide(ai: dict[str, Any], eng: dict[str, Any], bad_quotes: int, n_reqs: int
         # engine gate / cap can only lower the result
         failed = [g for g in eng.get("gates", []) if g["status"] == "FAIL" and g["action"] == "cap"]
         if failed and BANDS.index(verdict) > 1:
-            bands, notes = ["Potential Fit"], ["a required credential is missing: " + failed[0]["label"]]
-        if eb and eb != bands[0] and abs(BANDS.index(eb) - BANDS.index(bands[0])) == 1 and not failed:
+            bands, notes = (
+                ["Potential Fit"],
+                ["a required credential is missing: " + failed[0]["label"]],
+            )
+        if (
+            eb
+            and eb != bands[0]
+            and abs(BANDS.index(eb) - BANDS.index(bands[0])) == 1
+            and not failed
+        ):
             alt = eb
             if alt not in bands:
                 bands.append(alt)
@@ -112,12 +131,22 @@ def decide(ai: dict[str, Any], eng: dict[str, Any], bad_quotes: int, n_reqs: int
         notes.append("several AI quotes could not be found in the resume")
     elif len(bands) == 2:
         conf = "medium"
-    return {"bands": bands, "middle": len(bands) == 2, "confidence": conf, "source": "hybrid", "notes": notes}
+    return {
+        "bands": bands,
+        "middle": len(bands) == 2,
+        "confidence": conf,
+        "source": "hybrid",
+        "notes": notes,
+    }
 
 
 def analyze(resume: str, jd: str, *, llm: LLM, as_of: date | None = None) -> dict[str, Any]:
     """Run the full hybrid pipeline. `llm(system, user)` returns the model's raw text."""
-    from ml.evalkit.llm_judge import SYSTEM, parse, user_prompt  # redaction + prompt live there for now
+    from ml.evalkit.llm_judge import (  # redaction + prompt live there for now
+        SYSTEM,
+        parse,
+        user_prompt,
+    )
 
     eng = pipeline_v32.assess_pair(resume, jd, as_of=as_of, thin_floor=False)
     ai: dict[str, Any] = {}
@@ -127,15 +156,32 @@ def analyze(resume: str, jd: str, *, llm: LLM, as_of: date | None = None) -> dic
         ai = {}
     reqs, bad = verify_requirements(resume, ai.get("requirements", []))
     d = decide(ai, eng, bad, len(reqs))
-    result: dict[str, Any] = {**d, "engine": eng, "ai": {k: ai.get(k) for k in ("job_field", "resume_field", "same_field")},
-                              "requirements": reqs, "explanation": None}
+    result: dict[str, Any] = {
+        **d,
+        "engine": eng,
+        "ai": {k: ai.get(k) for k in ("job_field", "resume_field", "same_field")},
+        "requirements": reqs,
+        "explanation": None,
+    }
     if d["source"] == "hybrid":
-        facts = {"bands": d["bands"], "requirements": [
-            {k: r.get(k) for k in ("need", "importance", "status", "evidence")} for r in reqs],
-            "engine": _digest(eng), "notes": d["notes"],
-            "fields": {"job": ai.get("job_field"), "resume": ai.get("resume_field")}}
+        facts = {
+            "bands": d["bands"],
+            "requirements": [
+                {k: r.get(k) for k in ("need", "importance", "status", "evidence")} for r in reqs
+            ],
+            "engine": _digest(eng),
+            "notes": d["notes"],
+            "fields": {"job": ai.get("job_field"), "resume": ai.get("resume_field")},
+        }
         try:
-            result["explanation"] = parse(llm(EXPLAIN_SYSTEM, json.dumps(facts, ensure_ascii=False)))
+            result["explanation"] = parse(
+                llm(EXPLAIN_SYSTEM, json.dumps(facts, ensure_ascii=False))
+            )
         except Exception:  # noqa: BLE001
-            result["explanation"] = {"summary": ai.get("explanation", ""), "strengths": [], "gaps": [], "tips": []}
+            result["explanation"] = {
+                "summary": ai.get("explanation", ""),
+                "strengths": [],
+                "gaps": [],
+                "tips": [],
+            }
     return result

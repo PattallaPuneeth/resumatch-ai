@@ -17,7 +17,8 @@ _CHATTER = re.compile(
     r"contact (me|us|at|details?)|for more (information|details)|reach (me|us|out)|"
     r"equal opportunity|e\.?o\.?e\.?|without regard to|background check|"
     r"visa sponsorship|work authori[sz]ation|will not be considered|"
-    r"salary range|compensation|401\(?k\)?|health insurance|paid time off|dental|vision benefits)\b",
+    r"salary range|compensation|401\(?k\)?|health insurance|paid time off|dental|"
+    r"vision benefits)\b",
     re.I,
 )
 
