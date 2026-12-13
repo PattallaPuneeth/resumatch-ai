@@ -262,3 +262,13 @@ def test_bad_env_file_does_not_raise(tmp_path):
     f = tmp_path / ".env"
     f.write_bytes("GROQ_API_KEY1=x\n".encode("utf-16"))
     assert isinstance(two_mode_env(str(f)), dict)
+
+
+def test_non_core_only_listed_does_not_block_strict_good():
+    r = run(facts([req("Python", "used", "Built Python and SQL pipelines"), req("Tableau", "mentioned", "Developed PowerBI reports", core=False)]))
+    assert r["strict"] == GO
+
+
+def test_non_core_missing_still_blocks_strict_good():
+    r = run(facts([req("Python", "used", "Built Python and SQL pipelines"), req("Kafka", "none", core=False)]))
+    assert r["strict"] == PO

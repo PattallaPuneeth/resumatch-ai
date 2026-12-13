@@ -112,6 +112,7 @@ def bands_from_facts(
     core_none = sum(q.get("evidence_level") == "none" for q in core)
     core_ment = sum(q.get("evidence_level") == "mentioned" for q in core)
     gaps = sum(q.get("evidence_level") in ("none", "mentioned") for q in noncore)
+    gaps_none = sum(q.get("evidence_level") == "none" for q in noncore)
     same = facts.get("role_same", (facts.get("role_type") or {}).get("same"))
     elig = [e for e in facts.get("eligibility_contradicted") or [] if _contains(resume, str(e.get("quote", "")))]
     yrs = facts.get("years") or {}
@@ -150,7 +151,9 @@ def bands_from_facts(
         strict = NO
     elif not reqs:
         strict = PO  # the job names nothing concrete to check: cannot be Good or No Fit
-    elif core_none == 0 and core_ment == 0 and gaps == 0 and not flags:
+    elif core_none == 0 and core_ment == 0 and gaps_none == 0 and not flags:
+        # a non-core item that is only listed (no proof) does not block strict Good Fit; a missing one still does.
+        # tested on 108 labelled pairs: strict 71->80, no job group worse, Groq runs unchanged; unseen sealed 63: strict matches 51->54
         strict = GO
     else:
         strict = PO

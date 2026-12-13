@@ -31,3 +31,10 @@ Key: 108 pairs with both strict and lenient labels (44 earlier + the owner's rev
 - Unseen sealed 63: label inside [strict..lenient] 59/63 for both; lenient equals the label 54 (AI) vs 56 (rule). No gain on unseen pairs.
 - The AI moved 21 pairs from Potential Fit down to No Fit and 7 up to Good Fit.
 - Decision: NOT adopted. Gain shows only on the data the principles came from; no gain on unseen. Costs one more AI call per match.
+
+## Rule search on saved facts (pairs_47 excluded), 2026-12-14
+One change at a time, ~35 variants (stale years, years cut-offs, ratios, lenient gaps, close-skill, rule C, main-core rule...).
+Bar: gain on the 108 both-label pairs, no job group worse, old single labels and 3 Groq runs not worse, unseen sealed 63 not worse.
+- ACCEPTED: strict Good Fit ignores non-core items that are only listed (a missing one still blocks). Strict 71->80, no group worse, Groq unchanged, sealed 63: strict matches label 51->54. Cost: 2 old single-label pairs now fall outside range.
+- Rejected: strict Good allows 1 missing non-core (+4 but old single -2, groq -3, groups 4 up/3 down); stale 3..9 (no gain); remove rule C (+1, noise); close skill counts as missing (lenient +1, old single -4); everything else 0 or negative.
+- The other rules are at a local optimum for this data: nothing else passed.
