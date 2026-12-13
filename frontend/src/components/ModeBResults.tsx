@@ -24,6 +24,12 @@ interface ModeBResultsProps {
   className?: string;
 }
 
+const BAND_DESCRIPTIONS: Record<string, string> = {
+  'Good Fit': 'Your resume covers most of what this job asks for.',
+  'Potential Fit': 'You meet some of what this job asks for; check the gaps below.',
+  'No Fit': 'Your resume is missing much of what this job asks for.',
+};
+
 export function ModeBResults({ analysis, matchResult, className = '' }: ModeBResultsProps) {
   const result = analysis.result || {};
   const item1Result = matchResult?.item1Result ?? null;
@@ -62,7 +68,12 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
   }[verdictBand as 'strong' | 'medium' | 'weak'] || {
     label: verdictBand || (item1Result?.verdict_withheld ? 'Verdict withheld' : 'No score available'),
     color: 'text-slate-800 bg-slate-50 border-slate-200',
-    description: item1Result?.withheld_reason || 'No Item 1 assessment is available for this match.',
+    description:
+      item1Result?.withheld_reason ||
+      (typeof matchScore === 'number'
+        ? BAND_DESCRIPTIONS[String(verdictBand)] ||
+          'See the score, the skills you match and the gaps below.'
+        : 'No Item 1 assessment is available for this match.'),
   };
 
   return (
