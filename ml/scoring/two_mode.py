@@ -107,7 +107,7 @@ def bands_from_facts(
     elig = [e for e in facts.get("eligibility_contradicted") or [] if _contains(resume, str(e.get("quote", "")))]
     yrs = facts.get("years") or {}
     asked, shown, last = yrs.get("asked"), yrs.get("shown_by_dates"), yrs.get("last_matching_job_end_year")
-    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)  # noqa: E731
+    num = lambda x: isinstance(x, int | float) and not isinstance(x, bool)  # noqa: E731
     far_below = num(asked) and num(shown) and asked > 0 and shown < far_below_frac * asked
     short = num(asked) and num(shown) and asked > 0 and shown < short_frac * asked
     stale = num(last) and year - last > stale_years
@@ -132,6 +132,10 @@ def bands_from_facts(
         why.append("a core requirement missing and another only listed")
     if core_none == 1 and flags:
         why.append("a core requirement missing and the resume has a quality flag")
+    # owner-reviewed 64 pairs (notes read strict+lenient together): the main (first) core requirement missing is No Fit.
+    # judged SUPPORTED by notes (~37 pairs, general across jobs); fresh 110 unseen pairs: no change (neutral)
+    if core and core[0].get("evidence_level") == "none":
+        why.append("the main core requirement is missing")
     if stale:
         why.append(f"last matching job ended more than {stale_years} years ago")
     if why:
@@ -151,7 +155,7 @@ def bands_from_facts(
         non_strict = NO
     else:
         core_ok = all(q.get("evidence_level") in ("owned", "used") or q.get("accepted_alternative") for q in core)
-        non_strict = GO if (core and core_ok and gaps <= 1 and not short and not stale) else PO
+        non_strict = GO if (core and core_ok and gaps <= 2 and not short and not stale) else PO
     if ORDER.index(non_strict) < ORDER.index(strict):  # non-strict is never below strict
         non_strict = strict
     return {"strict": strict, "non_strict": non_strict, "unverified_quotes": unverified, "why": why, "requirements_checked": reqs}

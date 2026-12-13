@@ -87,9 +87,14 @@ def ORDER_OK(r):  # noqa: N802
 
 
 def test_unverifiable_quote_is_dropped_to_none():
-    f = facts([req("Rust", "used", "wrote production Rust services for years"), req("Python", "used", "Built Python and SQL pipelines")])
+    f = facts([req("Python", "used", "Built Python and SQL pipelines"), req("Rust", "used", "wrote production Rust services for years")])
     r = run(f)
     assert r["unverified_quotes"] == 1 and r["strict"] == PO
+
+
+def test_main_core_missing_is_strict_no_fit():
+    r = run(facts([req("Snowflake", "none"), req("Python", "used", "Built Python and SQL pipelines")]))
+    assert r["strict"] == NO
 
 
 def test_quote_check_ignores_spacing_and_case():

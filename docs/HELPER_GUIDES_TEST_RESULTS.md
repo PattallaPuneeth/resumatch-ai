@@ -1,0 +1,27 @@
+# Helper-guide rules: test results (Claude agents as the fact reader)
+
+Facts were read by Claude agents (not Groq/Gemini); the same code rules turned facts into bands.
+Key: 108 pairs with both strict and lenient labels (44 earlier + the owner's reviewed 64).
+
+| Idea | Result | Decision |
+|---|---|---|
+| H1 main (first) core requirement missing -> strict No Fit | 108 pairs: strict 61->71, lenient 57->64. Fresh 110: no change. Groq facts: +0/+1, never negative. Notes judge: supported (~37 pairs, many jobs) | ACCEPTED |
+| P1 lenient Good allows up to 2 non-core gaps | 108 pairs: lenient 57->65. Fresh 110: 71->76 inside range (sealed +3, p47 +2). Groq: +0/+1. Notes judge: supported (7 job groups; notes even show 3 gaps still Good) | ACCEPTED |
+| H8 stale after 3 years instead of 5 | no change anywhere | not applied |
+| H3 two-factor (core missing + stale/short -> lenient No Fit) | lenient +1 on 108, old single -2 | not applied |
+| close skill counts as shown (lenient Good) | lenient 57->53 | rejected |
+| H11/H12 job-specific, H14 | not generalised / rejected by owner rule | not applied |
+
+## Final score with the accepted rules (Claude as fact reader)
+- Earlier 44 both-label pairs: strict 34/44 (77%), lenient 33/44 (75%)
+- Owner-reviewed 64 (hard pairs; H1/P1 were derived from them, so optimistic): strict 37/64 (57%), lenient 39/64 (60%)
+- All 108: strict 71 (65%), lenient 72 (66%). Before the two rules: 61 (56%) / 57 (52%).
+- Old single labels (191): label inside [strict..lenient] 173 (91%), was 157 (82%). Not independent of the labelling.
+- FRESH unseen 110 (single labels): inside [strict..lenient] 76 (69%), was 71 (64%).
+  - 63 sealed pairs: 59 (94%). 47 pairs_47: 17 (36%), was 15.
+
+## Honest caveats
+- The 63 sealed pairs were run once through Groq earlier; no agent or rule was tuned on them.
+- pairs_47 may have been used for older engine versions. It scores very low (36%): the engine says No Fit for 14 pairs the labeller called Potential and for 11 called Good. Likely a different labelling standard or a fact-reading gap; needs the owner to look at those 47.
+- Single labels give "inside the range", an easier test than exact match.
+- Unverified: rules were fitted on the owner's 64; fresh gain is only +5 pairs.
