@@ -117,9 +117,9 @@ def decide(ai: dict[str, Any], eng: dict[str, Any], bad_quotes: int, n_reqs: int
             if alt not in bands:
                 bands.append(alt)
                 notes.append("AI and checks sit one band apart")
-        alt = ai.get("if_borderline_alt")
-        if ai.get("borderline") and alt in BANDS and alt not in bands:
-            bands.append(alt)
+        borderline_alt = ai.get("if_borderline_alt")
+        if ai.get("borderline") and borderline_alt in BANDS and borderline_alt not in bands:
+            bands.append(borderline_alt)
             notes.append("job is vague / candidate in the middle")
     bands = sorted(set(bands), key=BANDS.index)[:2]
     if len(bands) == 2 and abs(BANDS.index(bands[0]) - BANDS.index(bands[1])) != 1:

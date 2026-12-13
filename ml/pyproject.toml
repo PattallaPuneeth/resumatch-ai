@@ -87,3 +87,7 @@ markers = [
 ]
 addopts = "-m 'not live'"
 
+# Offline labelling and evaluation tools (not part of the service): not type-checked strictly.
+[[tool.mypy.overrides]]
+module = ["ml.evalkit.*"]
+ignore_errors = true

@@ -14,8 +14,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from datetime import date
-from typing import Any
+from typing import Any, TypeGuard
 
 from ml.scoring.hybrid import _contains
 
@@ -68,13 +69,21 @@ Reply with ONLY this JSON, on valid JSON syntax, with no text before or after it
  "non_strict":"No Fit"|"Potential Fit"|"Good Fit","non_strict_reason":str (max 15 words)}"""
 
 
+def _squash(t: object) -> str:
+    """Lower-case letters and digits only, so "PowerBI" == "Power BI"."""
+    return re.sub(r"[^a-z0-9+#]", "", str(t).lower())
+
+
+def _num(x: object) -> TypeGuard[float]:
+    return isinstance(x, int | float) and not isinstance(x, bool)
+
+
 def quote_ok(resume: str, quote: str, frac: float = 0.8) -> bool:
     """True if the quote is really in the resume: exact (spacing/case ignored) or >=80% of its words appear."""
     if _contains(resume, quote):
         return True
-    squash = lambda t: re.sub(r"[^a-z0-9+#]", "", str(t).lower())  # noqa: E731 - "PowerBI" == "Power BI"
-    sq = squash(quote)
-    if len(sq) >= 6 and sq in squash(resume):
+    sq = _squash(quote)
+    if len(sq) >= 6 and sq in _squash(resume):
         return True
     words = re.findall(r"[a-z0-9+#.]{3,}", str(quote).lower())
     if len(words) < 2:
@@ -107,10 +116,9 @@ def bands_from_facts(
     elig = [e for e in facts.get("eligibility_contradicted") or [] if _contains(resume, str(e.get("quote", "")))]
     yrs = facts.get("years") or {}
     asked, shown, last = yrs.get("asked"), yrs.get("shown_by_dates"), yrs.get("last_matching_job_end_year")
-    num = lambda x: isinstance(x, int | float) and not isinstance(x, bool)  # noqa: E731
-    far_below = num(asked) and num(shown) and asked > 0 and shown < far_below_frac * asked
-    short = num(asked) and num(shown) and asked > 0 and shown < short_frac * asked
-    stale = num(last) and year - last > stale_years
+    far_below = _num(asked) and _num(shown) and asked > 0 and shown < far_below_frac * asked
+    short = _num(asked) and _num(shown) and asked > 0 and shown < short_frac * asked
+    stale = _num(last) and year - last > stale_years
     flags = [f for f in facts.get("quality_flags") or [] if f]
     why: list[str] = []
 
@@ -197,17 +205,24 @@ def _median_band(bands: list[str]) -> str:
     return ORDER[sorted(ORDER.index(b) for b in bands)[len(bands) // 2]]
 
 
-def pinned_llm(env: dict[str, str], provider: str = "groq"):
+def pinned_llm(env: dict[str, str], provider: str = "groq") -> Callable[[str, str], str]:
     """One provider for every call, so repeat runs do not hop between different models."""
     from ml.evalkit.ai_clean import Rotor
 
-    return Rotor(env, only=(provider,)).ask
+    ask: Callable[[str, str], str] = Rotor(env, only=(provider,)).ask
+    return ask
 
 
 class FallbackLLM:
     """Ask the primary model; only when it fails, ask the backup. `.provider` says who answered last, `.counts` totals."""
 
-    def __init__(self, primary, backup, primary_name: str = "groq", backup_name: str = "gemini"):
+    def __init__(
+        self,
+        primary: Callable[[str, str], str],
+        backup: Callable[[str, str], str],
+        primary_name: str = "groq",
+        backup_name: str = "gemini",
+    ) -> None:
         self._calls = ((primary_name, primary), (backup_name, backup))
         self.provider = ""
         self.counts: dict[str, int] = {primary_name: 0, backup_name: 0}
@@ -216,7 +231,7 @@ class FallbackLLM:
         last: Exception | None = None
         for name, fn in self._calls:
             try:
-                out = fn(system, user)
+                out: str = fn(system, user)
             except Exception as exc:  # noqa: BLE001 - any failure moves on to the backup
                 last = exc
                 continue
@@ -290,7 +305,7 @@ def _fallback_explanation(res: dict[str, Any], reqs: list[dict[str, Any]]) -> di
     }
 
 
-def analyze_two_mode(resume: str, jd: str, *, llm, as_of: date | None = None, runs: int = 1) -> dict[str, Any]:
+def analyze_two_mode(resume: str, jd: str, *, llm: Callable[[str, str], str], as_of: date | None = None, runs: int = 1) -> dict[str, Any]:
     """Run the two-mode pipeline. `llm(system, user)` returns raw text; use pinned_llm() for steady results.
 
     runs=3 asks the AI three times and takes the median band for each mode (steadier, not more accurate).
@@ -302,15 +317,15 @@ def analyze_two_mode(resume: str, jd: str, *, llm, as_of: date | None = None, ru
     clean_resume = redact(resume)
     answers: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for _ in range(max(1, runs)):
-        facts = None
+        parsed: dict[str, Any] | None = None
         for _attempt in (1, 2):  # one retry when the JSON is broken
             try:
-                facts = parse(llm(PROMPT_V5, user_prompt(jd, resume)))
+                parsed = parse(llm(PROMPT_V5, user_prompt(jd, resume)))
                 break
             except Exception:  # noqa: BLE001
-                facts = None
-        if facts:
-            answers.append((facts, bands_from_facts(facts, clean_resume, as_of=as_of)))
+                parsed = None
+        if parsed:
+            answers.append((parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)))
     if not answers:
         return {"source": "unavailable", "strict": None, "non_strict": None, "confidence": "none",
                 "eligibility_note": ELIGIBILITY_NOTE, "requirements": [], "explanation": None, "why": []}

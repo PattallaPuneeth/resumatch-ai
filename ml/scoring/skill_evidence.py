@@ -22,7 +22,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
-from ml.scoring.units import Hit, ResumeIndex, Unit, UnitResult
+from ml.scoring.units import Hit, ResumeIndex, Unit
 
 DEPTH_CREDIT = {"none": 0.0, "mentioned": 0.15, "used": 0.5, "owned": 1.0}
 TRANSFER_MAX = 0.70  # having a close skill is never as good as having the skill itself
@@ -250,7 +250,7 @@ _UNIT = re.compile(
 
 def make_override(
     judged: dict[str, dict[str, Any]],
-) -> Callable[[Sequence[Unit], ResumeIndex], dict[str, UnitResult]]:
+) -> Callable[[Sequence[Unit], ResumeIndex], dict[str, tuple[Fraction, tuple[Hit, ...]]]]:
     """Hook for assess_pair: replace a requirement's word-match credit by the depth/transfer credit (raise OR lower)."""
 
     def override(

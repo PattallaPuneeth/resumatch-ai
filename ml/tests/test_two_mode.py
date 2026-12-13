@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 from ml.scoring.two_mode import GO, NO, PO, bands_from_facts, quote_ok
 
@@ -17,7 +18,7 @@ def req(need: str, level: str, quote: str = "", core: bool = True, **kw):
     return {"need": need, "core": core, "evidence_level": level, "quote": quote, "close_skill": "", "accepted_alternative": False, **kw}
 
 
-def facts(reqs, **kw):
+def facts(reqs: list[dict[str, Any]], **kw: Any) -> dict[str, Any]:
     base = {"role_same": True, "eligibility_contradicted": [], "requirements": reqs,
             "years": {"asked": 5, "shown_by_dates": 9, "last_matching_job_end_year": 2026}, "quality_flags": []}
     base.update(kw)
