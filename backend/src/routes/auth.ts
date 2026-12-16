@@ -122,7 +122,11 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         );
       }
 
-      const { username, password } = parseResult.data;
+      const { password } = parseResult.data;
+      // Login trims the username, so register must store the trimmed form too;
+      // otherwise "bob " is saved as usernameLower "bob " and can never log in,
+      // and it slips past the duplicate check for "bob".
+      const username = parseResult.data.username.trim();
 
       // Validate username policy
       const usernameCheck = validateUsernamePolicy(username);
