@@ -454,7 +454,19 @@ export function normalizeAnalysisData(raw: unknown): StructuredAnalysisData {
   // already use the UI's field names pass through unchanged
   type Item = Record<string, unknown> | string;
   const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
-  const strengths = pick<Item[]>('strengths', 'strengths', []).map((s) =>
+  // A stored result can hold null, a single object or junk where a list belongs, and
+  // null entries inside a list; keep only strings and objects so .map never throws
+  const items = (camel: string, snake: string): Item[] => {
+    const v = pick<unknown>(camel, snake, []);
+    return (Array.isArray(v) ? v : []).filter(
+      (x): x is Item => typeof x === 'string' || (typeof x === 'object' && x !== null && !Array.isArray(x))
+    );
+  };
+  const strings = (camel: string, snake: string): string[] => {
+    const v = pick<unknown>(camel, snake, []);
+    return (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string');
+  };
+  const strengths = items('strengths', 'strengths').map((s) =>
     typeof s === 'string'
       ? s
       : {
@@ -462,7 +474,7 @@ export function normalizeAnalysisData(raw: unknown): StructuredAnalysisData {
           evidence: str(s.evidence) ?? str(s.evidenceQuote) ?? str(s.evidence_quote) ?? '',
         }
   );
-  const gaps = pick<Item[]>('gaps', 'gaps', []).map((g) =>
+  const gaps = items('gaps', 'gaps').map((g) =>
     typeof g === 'string'
       ? g
       : {
@@ -472,7 +484,7 @@ export function normalizeAnalysisData(raw: unknown): StructuredAnalysisData {
             str(g.recommendation) ?? str(g.suggestedFix) ?? str(g.suggested_fix) ?? str(g.explanation),
         }
   );
-  const improvements = pick<Item[]>('prioritizedImprovements', 'prioritized_improvements', []).map(
+  const improvements = items('prioritizedImprovements', 'prioritized_improvements').map(
     (imp, idx) =>
       typeof imp === 'string'
         ? imp
@@ -484,15 +496,15 @@ export function normalizeAnalysisData(raw: unknown): StructuredAnalysisData {
           }
   );
   return {
-    summary: pick('summary', 'summary', ''),
+    summary: str(pick<unknown>('summary', 'summary', '')) ?? '',
     strengths,
     gaps,
     prioritized_improvements: improvements,
     match_score: pick('matchScore', 'match_score', undefined as unknown as number),
     verdict_band: pick('verdictBand', 'verdict_band', undefined as unknown as 'medium'),
-    matched_skills: pick('matchedSkills', 'matched_skills', []),
-    missing_skills: pick('missingSkills', 'missing_skills', []),
-    partial_skills: pick('partialSkills', 'partial_skills', []),
+    matched_skills: strings('matchedSkills', 'matched_skills'),
+    missing_skills: strings('missingSkills', 'missing_skills'),
+    partial_skills: strings('partialSkills', 'partial_skills'),
   };
 }
 
