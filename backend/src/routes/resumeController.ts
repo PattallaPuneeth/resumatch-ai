@@ -681,6 +681,25 @@ export async function handleGetDownloadUrl(
   });
 }
 
+
+/**
+ * Bytes this resume added to the resume_storage_bytes gauge. /complete consumes the
+ * gauge in the same step that writes sha256, and only after the size, file-type and
+ * quota checks pass. A FAILED resume without sha256 was rejected by one of those checks
+ * and never counted, so deleting it must not subtract. A resume that failed later, in
+ * parsing, did count, even when its error code is the same (CORRUPT_FILE).
+ */
+export function storageBytesCounted(resume: {
+  status: string;
+  sizeBytes?: number | null;
+  sha256?: string | null;
+}): number {
+  if (!resume.sizeBytes || resume.sizeBytes <= 0) return 0;
+  if (resume.status === 'UPLOAD_PENDING') return 0;
+  if (resume.status === 'FAILED' && !resume.sha256) return 0;
+  return resume.sizeBytes;
+}
+
 // ---------------------------------------------------------------------------
 // DELETE /v1/resumes/:id
 // ---------------------------------------------------------------------------
@@ -826,10 +845,11 @@ export async function handleDeleteResume(
     }
   }
 
-  // Decrement storage gauge for deleted resume holding storage (only if upload completed, not UPLOAD_PENDING)
-  if (resume.sizeBytes && resume.sizeBytes > 0 && resume.status !== 'UPLOAD_PENDING') {
+  // Decrement the storage gauge only for a resume whose bytes were counted at /complete
+  const heldBytes = storageBytesCounted(resume);
+  if (heldBytes > 0) {
     try {
-      await usageService.subtractStorage(userId, resume.sizeBytes);
+      await usageService.subtractStorage(userId, heldBytes);
     } catch (gaugeErr) {
       request.log.warn({ err: gaugeErr, resumeId, sizeBytes: resume.sizeBytes }, 'Failed to decrement storage gauge');
     }
