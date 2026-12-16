@@ -4,6 +4,7 @@ import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { timingSafeEqualString } from '../auth/password.js';
+import { isValidInternalToken } from '../auth/internalToken.js';
 
 export interface JwtPayload {
   sub: string;       // userId
@@ -87,8 +88,7 @@ const authPlugin: FastifyPluginAsync = async (app) => {
     }
 
     // Internal service-to-service authentication with secure internal token
-    const internalToken = request.headers['x-internal-token'];
-    if (internalToken && internalToken === env.INTERNAL_API_TOKEN) {
+    if (isValidInternalToken(request.headers['x-internal-token'])) {
       request.user = { sub: 'internal-admin', role: 'ADMIN' };
       return;
     }
