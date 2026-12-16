@@ -33,6 +33,7 @@ from ml.pipelines.embeddings.repository import (
 )
 from ml.pipelines.intake.exceptions import (
     CorruptFileError,
+    DocumentParsingError,
     EncryptedPdfError,
     OcrDeferredError,
     StorageObjectNotFoundError,
@@ -254,6 +255,15 @@ async def process_parse_document(job: Job, token: str | None = None) -> dict[str
         return await _process_parse_document(job, token, allow_ocr=not settings.ocr_queue_enabled)
 
 
+def _is_final_attempt(job: Job) -> bool:
+    """True when BullMQ will not retry this job after it fails now."""
+    try:
+        attempts = int((job.opts or {}).get("attempts") or 1)
+        return int(job.attemptsMade or 0) + 1 >= attempts
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
 async def process_ocr_document(job: Job, token: str | None = None) -> dict[str, Any]:
     """Traced entry point for scanned PDFs deferred from resume-parsing-queue."""
     with stage_span("job", carrier=queue_carrier(job.data), queue=OCR_QUEUE_NAME):
@@ -411,6 +421,23 @@ async def _process_parse_document(
         }
     except Exception as e:
         logger.exception("Unexpected error processing resume %s: %s", resume_id, e)
+        if _is_final_attempt(job):
+            # No retry is left: without this the resume stays EXTRACTING / OCR_PROCESSING
+            # forever and the backend answers "already processing" to every user retry.
+            await asyncio.to_thread(
+                mark_resume_failed, resume_id, DocumentParsingError.error_code,
+                DocumentParsingError.safe_message,
+            )
+            await publish_user_event(
+                user_id,
+                "RESUME_STATUS",
+                {
+                    "resumeId": resume_id,
+                    "status": "FAILED",
+                    "errorCode": DocumentParsingError.error_code,
+                    "errorMessage": DocumentParsingError.safe_message,
+                },
+            )
         # Transient / infrastructure error: let BullMQ retry with configured exponential backoff
         raise e
     finally:
