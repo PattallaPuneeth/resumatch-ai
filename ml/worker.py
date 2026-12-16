@@ -7,6 +7,8 @@ import signal
 import socket
 import threading
 import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from types import FrameType
 from typing import Any, Literal
@@ -517,18 +519,55 @@ async def _process_embed_document(job: Job, token: str | None = None) -> dict[st
         raise e
 
 
+# Two-mode makes slow network calls to AI providers. It gets its own small pool so a slow or
+# rate-limited provider can never use up the default executor that parsing, DB access, embedding
+# and reranking share.
+_TWO_MODE_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="two-mode")
+TWO_MODE_TIMEOUT_S = 90.0
+
+
+def _env_number(env: dict[str, str], name: str, default: float) -> float:
+    try:
+        return float(env.get(name) or default)
+    except ValueError:
+        return default
+
+
+def _within_budget(
+    llm: Callable[[str, str], str], end: float
+) -> Callable[[str, str], str]:
+    """Refuse to start another AI call once the overall budget is spent.
+
+    The worker stops waiting at the same moment, so a later call would only burn quota."""
+
+    def call(system: str, user: str) -> str:
+        if time.monotonic() >= end:
+            raise TimeoutError("two-mode time budget spent")
+        return llm(system, user)
+
+    return call
+
+
 def _run_two_mode(resume_text: str, jd_text: str) -> dict[str, Any] | None:
     """Strict and non-strict bands plus the explanation (AI-facts pipeline).
 
     None when no AI key is set, it is switched off (TWO_MODE_ENABLED=0) or the AI is down;
-    the match then keeps only the older assessment."""
+    the match then keeps only the older assessment. Each AI call is capped (TWO_MODE_MAX_TRIES
+    requests, TWO_MODE_CALL_DEADLINE_S seconds per provider) and no new call starts after
+    TWO_MODE_TIMEOUT_S, so the thread ends soon after the worker stops waiting for it."""
     if os.environ.get("TWO_MODE_ENABLED", "1") == "0":
         return None
     try:
         env = two_mode_env()
         if not any(re.fullmatch(r"(GROQ|GEMINI)_API_KEY\d*", k) and v for k, v in env.items()):
             return None
-        res = analyze_two_mode(resume_text, jd_text, llm=groq_then_gemini(env), runs=1)
+        end = time.monotonic() + TWO_MODE_TIMEOUT_S
+        llm = groq_then_gemini(
+            env,
+            max_tries=int(_env_number(env, "TWO_MODE_MAX_TRIES", 3)),
+            deadline_s=_env_number(env, "TWO_MODE_CALL_DEADLINE_S", 25),
+        )
+        res = analyze_two_mode(resume_text, jd_text, llm=_within_budget(llm, end), runs=1)
     except Exception:
         logger.exception("Two-mode assessment failed; continuing without it")
         return None
@@ -608,7 +647,10 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
 
     try:  # never let the extra reading hold up or fail the match
         two_mode = await asyncio.wait_for(
-            asyncio.to_thread(_run_two_mode, resume_raw_text, item1_jd), timeout=90
+            asyncio.get_running_loop().run_in_executor(
+                _TWO_MODE_POOL, _run_two_mode, resume_raw_text, item1_jd
+            ),
+            timeout=TWO_MODE_TIMEOUT_S,
         )
     except Exception:
         logger.warning("Two-mode assessment skipped for resume %s and job %s", resume_id, job_id)

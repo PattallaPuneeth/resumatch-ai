@@ -253,11 +253,13 @@ def _median_band(bands: list[str]) -> str:
     return ORDER[sorted(ORDER.index(b) for b in bands)[len(bands) // 2]]
 
 
-def pinned_llm(env: dict[str, str], provider: str = "groq") -> Callable[[str, str], str]:
+def pinned_llm(
+    env: dict[str, str], provider: str = "groq", *, max_tries: int = 40, deadline_s: float | None = None
+) -> Callable[[str, str], str]:
     """One provider for every call, so repeat runs do not hop between different models."""
     from ml.evalkit.ai_clean import Rotor
 
-    ask: Callable[[str, str], str] = Rotor(env, only=(provider,)).ask
+    ask: Callable[[str, str], str] = Rotor(env, only=(provider,), max_tries=max_tries, deadline_s=deadline_s).ask
     return ask
 
 
@@ -289,9 +291,16 @@ class FallbackLLM:
         raise RuntimeError(f"all providers failed: {last}")
 
 
-def groq_then_gemini(env: dict[str, str]) -> FallbackLLM:
-    """Groq for every call; Gemini only when Groq fails (out of quota, dead keys, errors)."""
-    return FallbackLLM(pinned_llm(env, "groq"), pinned_llm(env, "gemini"))
+def groq_then_gemini(
+    env: dict[str, str], *, max_tries: int = 40, deadline_s: float | None = None
+) -> FallbackLLM:
+    """Groq for every call; Gemini only when Groq fails (out of quota, dead keys, errors).
+
+    The live match path passes small `max_tries` / `deadline_s` so each call gives up in seconds, not minutes."""
+    return FallbackLLM(
+        pinned_llm(env, "groq", max_tries=max_tries, deadline_s=deadline_s),
+        pinned_llm(env, "gemini", max_tries=max_tries, deadline_s=deadline_s),
+    )
 
 
 def fit_counts(reqs: list[dict[str, Any]]) -> dict[str, int]:
@@ -320,7 +329,8 @@ def two_mode_env(path: str | None = None) -> dict[str, str]:
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                env.setdefault(k.strip(), v.strip().strip("\"'"))
+                if not env.get(k.strip()):  # an empty process value (compose `${VAR:-}`) is "not set"
+                    env[k.strip()] = v.strip().strip("\"'")
     except (OSError, ValueError):  # missing or badly encoded .env: use the process environment only
         pass
     return env
