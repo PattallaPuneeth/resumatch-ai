@@ -210,6 +210,13 @@ def bands_from_facts(
         non_strict = NO
     else:
         core_ok = all(q.get("evidence_level") in ("owned", "used") or q.get("accepted_alternative") for q in core)
+        # one core item that is only listed (not missing) can still be lenient Good when it is not the JD's first (main)
+        # requirement and at least 3 other core items are really used. Owner notes 7b964a77c8, 085b00f35c; label e34ce6b4b0.
+        # Tested 2026-12-16 on 260 pairs: lenient 3 fixed, 0 broken, 3 job groups, no group worse, sealed 60 +1.
+        unmet = [q for q in core if not (q.get("evidence_level") in ("owned", "used") or q.get("accepted_alternative"))]
+        if (len(unmet) == 1 and unmet[0] is not core[0] and unmet[0].get("evidence_level") == "mentioned"
+                and sum(q.get("evidence_level") in ("owned", "used") for q in core) >= 3):
+            core_ok = True
         non_strict = GO if (core and core_ok and gaps <= 2 and not short and not stale) else PO
     if ORDER.index(non_strict) < ORDER.index(strict):  # non-strict is never below strict
         non_strict = strict

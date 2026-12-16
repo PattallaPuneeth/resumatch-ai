@@ -302,3 +302,32 @@ def test_failed_quote_on_a_listed_skill_becomes_mentioned_not_missing():
 def test_failed_quote_on_an_absent_skill_stays_missing():
     r = bands_from_facts(facts([req("Kubernetes", "used", "ran Kubernetes clusters daily")]), RESUME, as_of=AS_OF)
     assert r["requirements_checked"][0]["evidence_level"] == "none"
+
+
+FOUR_CORE = [req("Python", "used", "Built Python and SQL pipelines"), req("SQL", "owned", "Python and SQL pipelines"),
+             req("Airflow", "used", "Airflow scheduling scripts in Python")]
+
+
+def test_one_listed_core_item_can_still_be_lenient_good():
+    r = run(facts(FOUR_CORE + [req("Power BI", "mentioned", "Power BI reports")]))
+    assert (r["strict"], r["non_strict"]) == (PO, GO)
+
+
+def test_listed_first_core_item_keeps_lenient_potential():
+    r = run(facts([req("Power BI", "mentioned", "Power BI reports")] + FOUR_CORE))
+    assert r["non_strict"] == PO
+
+
+def test_listed_core_item_needs_three_other_core_items_shown():
+    r = run(facts(FOUR_CORE[:2] + [req("Power BI", "mentioned", "Power BI reports")]))
+    assert r["non_strict"] == PO
+
+
+def test_missing_core_item_is_not_forgiven_for_lenient_good():
+    r = run(facts(FOUR_CORE + [req("Snowflake", "none")]))
+    assert r["non_strict"] == PO
+
+
+def test_two_listed_core_items_keep_lenient_potential():
+    r = run(facts(FOUR_CORE + [req("Power BI", "mentioned", "Power BI reports"), req("Excel", "mentioned", "Power BI reports")]))
+    assert r["non_strict"] == PO
