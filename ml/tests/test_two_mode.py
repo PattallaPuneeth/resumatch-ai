@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from ml.scoring.two_mode import GO, NO, PO, bands_from_facts, quote_ok
+import pytest
+
+from ml.scoring.two_mode import GO, NO, ORDER, PO, bands_from_facts, quote_ok
 
 RESUME = (
     "Senior data engineer. Built Python and SQL pipelines for 9 years at Acme. "
@@ -146,7 +148,9 @@ def test_entry_point_returns_both_bands_and_fallback_explanation():
 def test_entry_point_uses_ai_explanation_when_available():
     expl = {"summary": "ok", "strengths": [], "gaps": [], "tips": []}
     r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD], expl), as_of=AS_OF)
-    assert r["explanation"] == expl
+    assert {k: r["explanation"][k] for k in expl} == expl
+    # fields the AI left out are filled from the code-built explanation, so the page always has them
+    assert r["explanation"]["strict_reader"].startswith("Strict reader")
 
 
 def test_entry_point_retries_broken_json_once():
@@ -302,3 +306,119 @@ def test_failed_quote_on_a_listed_skill_becomes_mentioned_not_missing():
 def test_failed_quote_on_an_absent_skill_stays_missing():
     r = bands_from_facts(facts([req("Kubernetes", "used", "ran Kubernetes clusters daily")]), RESUME, as_of=AS_OF)
     assert r["requirements_checked"][0]["evidence_level"] == "none"
+
+
+# ---- odd AI output must never crash the rules or loosen them (overnight review 2026-12-17) ----
+
+def test_short_skill_quotes_are_verified_as_whole_words():
+    resume = "Built services in C# and Go. Skills: C#, Go, R"
+    r = bands_from_facts(facts([req("C#", "used", "C#"), req("Go", "used", "Go")]), resume, as_of=AS_OF)
+    assert r["unverified_quotes"] == 0 and r["strict"] == GO
+
+
+def test_quote_inside_a_longer_word_is_not_proof():
+    resume = "Frontend work in JavaScript and MySQL. Designed digital reports."
+    for need in ("Java", "SQL", "Git"):
+        r = bands_from_facts(facts([req(need, "used", need), req("Reports", "used", "Designed digital reports")]),
+                             resume, as_of=AS_OF)
+        checked = r["requirements_checked"][0]
+        assert checked["quote_verified"] is False and checked["evidence_level"] == "none", need
+
+
+def test_word_bag_fallback_cannot_invent_the_skill_itself():
+    resume = "Designed reporting platform for finance team using Python and SQL."
+    fake = "Designed Kubernetes reporting platform for finance team"
+    r = bands_from_facts(facts([req("Kubernetes", "used", fake)]), resume, as_of=AS_OF)
+    assert r["requirements_checked"][0]["quote_verified"] is False
+    # a long quote with one slip that is not the skill is still accepted
+    ok = "Designed reporting platform for the finance team"
+    assert quote_ok(resume, ok, need="Python")
+
+
+@pytest.mark.parametrize("level", ["None", "NONE", None, "partial", "", 3])
+def test_unknown_or_oddly_cased_level_counts_as_missing(level):
+    r = bands_from_facts(facts([req("Kubernetes", level, ""), req("Go", level, "")]), RESUME, as_of=AS_OF)
+    assert r["strict"] == NO
+
+
+def test_odd_cased_shown_level_still_needs_a_real_quote():
+    r = bands_from_facts(facts([req("Kubernetes", "Owned", "Ran Kubernetes clusters")]), RESUME, as_of=AS_OF)
+    checked = r["requirements_checked"][0]
+    assert checked["quote_verified"] is False and checked["evidence_level"] == "none"
+
+
+def test_core_as_string_false_is_not_core():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines"), req("Snowflake", "none")])
+    f["requirements"][1]["core"] = "false"
+    r = bands_from_facts(f, RESUME, as_of=AS_OF)
+    assert "the main core requirement is missing" not in r["why"]
+    assert r["requirements_checked"][1]["core"] is False
+
+
+@pytest.mark.parametrize("bad", [
+    {"requirements": ["Python", None, 5]},
+    {"requirements": "Python"},
+    {"years": 5},
+    {"years": {"asked": "10+", "shown_by_dates": "about 3"}},
+    {"eligibility_contradicted": "none"},
+    {"eligibility_contradicted": ["us citizen"]},
+    {"quality_flags": "typos"},
+    {"role_same": "false"},
+])
+def test_wrong_shapes_never_raise(bad):
+    f = {**facts([req("Python", "used", "Built Python and SQL pipelines")]), **bad}
+    r = bands_from_facts(f, RESUME, as_of=AS_OF)
+    assert r["strict"] in ORDER and r["non_strict"] in ORDER
+
+
+def test_string_role_false_is_a_different_role():
+    f = {**facts([req("Python", "used", "Built Python and SQL pipelines")]), "role_same": "false"}
+    assert bands_from_facts(f, RESUME, as_of=AS_OF)["strict"] == NO
+
+
+def test_numeric_string_years_are_used():
+    f = {**facts([req("Python", "used", "Built Python and SQL pipelines")]),
+         "years": {"asked": "10+", "shown_by_dates": "2", "last_matching_job_end_year": None}}
+    assert "years far below the ask" in bands_from_facts(f, RESUME, as_of=AS_OF)["why"]
+
+
+def test_more_than_six_requirements_are_capped():
+    reqs = [req(f"Skill{i}", "used", "Built Python and SQL pipelines") for i in range(9)]
+    assert len(bands_from_facts(facts(reqs), RESUME, as_of=AS_OF)["requirements_checked"]) == 6
+
+
+def test_missing_years_use_dated_career_as_upper_bound():
+    resume = "EXPERIENCE\nData Engineer, Acme\nJan 2021 - Dec 2024\nBuilt Python and SQL pipelines\n"
+    f = {**facts([req("Python", "used", "Built Python and SQL pipelines")]),
+         "years": {"asked": 15, "shown_by_dates": None, "last_matching_job_end_year": None}}
+    r = bands_from_facts(f, resume, as_of=AS_OF)
+    assert "years far below the ask" in r["why"]
+    assert r["strict"] == NO and r["non_strict"] == NO
+
+
+def test_wrong_shaped_facts_are_retried_like_broken_json():
+    calls = {"n": 0}
+
+    def llm(system, user):
+        if system == PROMPT_V5:
+            calls["n"] += 1
+            return '["not", "an", "object"]' if calls["n"] == 1 else _json.dumps(GOOD)
+        raise RuntimeError("explain down")
+
+    r = analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
+    assert r["source"] == "two_mode" and calls["n"] == 2
+
+
+@pytest.mark.parametrize("expl", [
+    {"summary": "ok", "tips": "one tip"},
+    {"summary": {"text": "x"}, "tips": None, "one_change": ["a"]},
+    {"summary": "ok", "strict_reader": 3, "gaps": "none", "strengths": "x"},
+])
+def test_explanation_keeps_a_fixed_shape(expl):
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD], expl), as_of=AS_OF)
+    e = r["explanation"]
+    assert isinstance(e["summary"], str) and e["summary"]
+    assert isinstance(e["strict_reader"], str) and isinstance(e["lenient_reader"], str)
+    assert isinstance(e["tips"], list) and all(isinstance(t, str) for t in e["tips"])
+    assert e["one_change"] is None or isinstance(e["one_change"], str)
+    assert isinstance(e["gaps"], list) and isinstance(e["strengths"], list)
