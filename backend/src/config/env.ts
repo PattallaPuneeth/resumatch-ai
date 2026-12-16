@@ -94,6 +94,12 @@ export const EnvSchema = z.object({
       return false;
     })
     .default(false),
+  // How many proxies sit in front of this server (e.g. 1 on Render, 2 if the
+  // Next.js rewrite proxy is also in the path). When set together with
+  // TRUST_PROXY=true, only that many X-Forwarded-For hops are trusted, so a
+  // client cannot pick its own IP by sending a fake first entry. When unset,
+  // every hop is trusted (the old behaviour).
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(10).optional(),
   CORS_ORIGIN: z.string().default('http://localhost:3000,http://127.0.0.1:3000'),
 
   // Per-user resume upload cap

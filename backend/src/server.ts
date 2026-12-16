@@ -30,11 +30,27 @@ const LOG_REDACT_PATHS = [
   'req.body.recoveryCode',
 ];
 
+/**
+ * TRUST_PROXY=true alone trusts every X-Forwarded-For hop, so request.ip is
+ * whatever the client wrote first. With TRUST_PROXY_HOPS, only that many hops
+ * (counting the proxy that connects to us) are trusted. Fastify 5 refuses a
+ * bare number here, so the hop count is passed as a function. This is no
+ * weaker than trusting every hop when a client can reach the server directly.
+ */
+export function resolveTrustProxy(
+  trust: boolean,
+  hops: number | undefined,
+): boolean | ((address: string, hop: number) => boolean) {
+  if (!trust) return false;
+  if (hops === undefined) return true;
+  return (_address: string, hop: number) => hop < hops;
+}
+
 export function buildServer(options?: { onRoute?: (routeOptions: any) => void }): FastifyInstance {
   const isDev = env.NODE_ENV === 'development';
 
   const app = Fastify({
-    trustProxy: env.TRUST_PROXY,
+    trustProxy: resolveTrustProxy(env.TRUST_PROXY, env.TRUST_PROXY_HOPS),
     logger: isDev
       ? {
           level: env.LOG_LEVEL,
