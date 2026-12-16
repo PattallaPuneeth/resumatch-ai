@@ -33,6 +33,17 @@ RE_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b")
 RE_PHONE = re.compile(
     r"(?:(?:\+?\d{1,3}[\s.-]?)?\(?\d{2,4}\)?[\s.-]?)?\d{3,4}[\s.-]?\d{3,4}(?:[\s.-]?\d{1,5})?"
 )
+
+
+def is_year_span(text: str) -> bool:
+    """True for a date range such as "2019-2023", "(2016 - 2019)" or "2018 – 2020".
+
+    These are work dates, not phone numbers; removing them hides tenure from the AI
+    and from the years check."""
+    groups = re.findall(r"\d+", text)
+    return 2 <= len(groups) <= 3 and all(len(g) == 4 and 1950 <= int(g) <= 2099 for g in groups)
+
+
 RE_URL = re.compile(
     r"(?:https?://|www\.)\S+|(?:github|linkedin|twitter|x)\.com/\S+",
     re.IGNORECASE,
@@ -173,7 +184,7 @@ def redact_pii(
         match_str = m.group()
         # Ensure at least 7 digits to avoid matching short numbers or dates
         digits_only = re.sub(r"\D", "", match_str)
-        if len(digits_only) >= 7:
+        if len(digits_only) >= 7 and not is_year_span(match_str):
             spans.append((m.start(), m.end(), PLACEHOLDER_PHONE))
 
     # 4. URLs and Socials
