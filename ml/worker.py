@@ -607,6 +607,44 @@ async def process_match_scoring(job: Job, token: str | None = None) -> dict[str,
         return await _process_match_scoring(job, token)
 
 
+
+# The two-reader prompt keeps only the first 6000 characters of the job text
+# (ml.evalkit.llm_judge.user_prompt). Stay a little under that so redaction can't push
+# the skill lists past the cut.
+TWO_MODE_JD_CHAR_LIMIT = 5800
+
+
+def job_text_for_scoring(
+    title: str,
+    description: str,
+    required: list[Any],
+    preferred: list[Any],
+    limit: int | None = None,
+) -> str:
+    """Job text for the scorers: title, description, then the structured skill lists.
+
+    The skill lists come last, so when the whole text is longer than ``limit`` the AI
+    prompt's own cut would drop exactly the skills the user entered. With a limit, the
+    description is shortened instead and the skill lists are kept whole. Text that
+    already fits is returned unchanged.
+    """
+    tail = "\n".join(
+        [
+            "Required Skills:",
+            *[f"- {skill}" for skill in required],
+            "Preferred Skills:",
+            *[f"- {skill}" for skill in preferred],
+        ]
+    )
+    full = "\n".join([title, description, tail])
+    if limit is None or len(full) <= limit:
+        return full
+    room = limit - len(title) - len(tail) - 2
+    if room <= 0:
+        return full[:limit]
+    return "\n".join([title, description[:room], tail])
+
+
 async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str, Any]:
     """Processes a match calculation job from match-scoring-queue."""
     data = job.data
@@ -645,15 +683,15 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
 
     structured_required = stored_req if isinstance(stored_req, list) else []
     structured_preferred = stored_pref if isinstance(stored_pref, list) else []
-    item1_jd = "\n".join(
-        [
-            job_title,
-            job_desc,
-            "Required Skills:",
-            *[f"- {skill}" for skill in structured_required],
-            "Preferred Skills:",
-            *[f"- {skill}" for skill in structured_preferred],
-        ]
+    item1_jd = job_text_for_scoring(
+        job_title, job_desc, structured_required, structured_preferred
+    )
+    two_mode_jd = job_text_for_scoring(
+        job_title,
+        job_desc,
+        structured_required,
+        structured_preferred,
+        limit=TWO_MODE_JD_CHAR_LIMIT,
     )
     try:
         item1_result = await asyncio.to_thread(
@@ -675,7 +713,7 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
     try:  # never let the extra reading hold up or fail the match
         two_mode = await asyncio.wait_for(
             asyncio.get_running_loop().run_in_executor(
-                _TWO_MODE_POOL, _run_two_mode, resume_raw_text, item1_jd
+                _TWO_MODE_POOL, _run_two_mode, resume_raw_text, two_mode_jd
             ),
             timeout=TWO_MODE_TIMEOUT_S,
         )
