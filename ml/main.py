@@ -13,6 +13,7 @@ from ml.pipelines.improvements.models import (
     ImprovementsResponse,
 )
 from ml.pipelines.improvements.service import ResumeImprovementsService
+from ml.pipelines.llm.gateway import LLMUnavailableError
 from ml.pipelines.matching.suggestions_scorer import (
     ScoreCandidateListingsRequest,
     ScoreCandidateListingsResponse,
@@ -68,7 +69,9 @@ def verify_internal_token(x_internal_token: str) -> None:
         not expected_token
         or len(expected_token) < 32
         or "change_me" in expected_token.lower()
-        or not secrets.compare_digest(x_internal_token, expected_token)
+        or not secrets.compare_digest(
+            x_internal_token.encode("utf-8"), expected_token.encode("utf-8")
+        )
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -183,6 +186,11 @@ async def rewrite_bullet_endpoint(
 
     try:
         result = await _rewriter_service.rewrite_bullet(payload)
+    except LLMUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The AI rewriter is unavailable right now. Please try again shortly.",
+        ) from exc
     except ValueError as ve:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
