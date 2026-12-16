@@ -107,6 +107,9 @@ export const EnvSchema = z.object({
 
   // Python ML Service
   ML_SERVICE_URL: z.string().url().default('http://localhost:8000'),
+  // Upper bound on a synchronous call to the ML service (rewriter, improvements,
+  // listing scores). The ML side gives up on the AI after 45 s by default.
+  ML_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
   INTERNAL_API_TOKEN: z
     .string({ error: (issue) => (issue.input === undefined ? 'INTERNAL_API_TOKEN is required and must be at least 32 characters' : undefined) })
     .min(32, 'INTERNAL_API_TOKEN must be at least 32 characters')
