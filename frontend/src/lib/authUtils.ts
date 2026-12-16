@@ -71,7 +71,6 @@ export function sanitizeNextRedirect(rawNext: string | null | undefined, fallbac
   // Reject control characters and backslashes anywhere. Browsers drop tabs and
   // newlines from URLs and read "\\" as "/", so "/\t/evil.com" or "/\n/evil.com"
   // would otherwise become the protocol-relative "//evil.com".
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) {
     return fallback;
   }
