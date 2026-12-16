@@ -49,3 +49,37 @@ describe('TwoModePanel', () => {
     expect(screen.getByTestId('fit-meter').textContent).toContain('cannot count');
   });
 });
+
+describe('TwoModePanel with incomplete or malformed data', () => {
+  it('does not crash when explanation fields, fit and requirements are missing or wrong', () => {
+    const broken = {
+      ...base,
+      requirements: undefined,
+      fit: null,
+      explanation: { summary: 42, tips: 'not a list' },
+    } as unknown as TwoModeResult;
+    render(<TwoModePanel twoMode={broken} />);
+    expect(screen.getByTestId('band-strict').textContent).toContain('No Fit');
+    expect(screen.getByTestId('fit-meter').textContent).toContain('cannot count');
+  });
+
+  it('skips requirement entries that are not objects with a need', () => {
+    const odd = {
+      ...base,
+      requirements: [null, 'Python', { core: true }, base.requirements[0]],
+    } as unknown as TwoModeResult;
+    render(<TwoModePanel twoMode={odd} />);
+    expect(screen.getByTestId('two-mode-shown').textContent).toContain('Python');
+  });
+
+  it('shows a short note instead of crashing when a band is unknown', () => {
+    render(<TwoModePanel twoMode={{ ...base, strict: 'Maybe' } as unknown as TwoModeResult} />);
+    expect(screen.getByTestId('two-mode-unreadable')).toBeTruthy();
+  });
+
+  it('shows the same requirement twice without a duplicate-key problem', () => {
+    const dup = { ...base, requirements: [base.requirements[0], base.requirements[0]] };
+    render(<TwoModePanel twoMode={dup} />);
+    expect(screen.getByTestId('two-mode-shown').querySelectorAll('li')).toHaveLength(2);
+  });
+});

@@ -20,8 +20,67 @@ function BandCard({ title, hint, band, testId }: { title: string; hint: string; 
   );
 }
 
+const EMPTY_FIT: TwoModeResult['fit'] = {
+  core_total: 0,
+  core_shown: 0,
+  core_only_listed: 0,
+  other_total: 0,
+  other_shown: 0,
+  could_not_confirm: 0,
+};
+
+const isBand = (b: unknown): b is FitBand => typeof b === 'string' && b in BAND_STYLE;
+
+/**
+ * Results saved by older versions, or a reply the server could not fully check, can miss
+ * fields or carry the wrong type. Fill safe defaults so the page still shows what it can
+ * instead of crashing the whole analysis view.
+ */
+function safeTwoMode(twoMode: TwoModeResult) {
+  const requirements = (Array.isArray(twoMode.requirements) ? twoMode.requirements : []).filter(
+    (r): r is TwoModeResult['requirements'][number] =>
+      Boolean(r) && typeof r === 'object' && typeof r.need === 'string',
+  );
+  const fit = { ...EMPTY_FIT };
+  if (twoMode.fit && typeof twoMode.fit === 'object') {
+    for (const k of Object.keys(EMPTY_FIT) as Array<keyof typeof EMPTY_FIT>) {
+      const v = twoMode.fit[k];
+      if (typeof v === 'number' && Number.isFinite(v)) fit[k] = v;
+    }
+  }
+  const rawEx = twoMode.explanation && typeof twoMode.explanation === 'object' ? twoMode.explanation : null;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined);
+  const ex = rawEx
+    ? {
+        summary: text(rawEx.summary) ?? '',
+        strict_reader: text(rawEx.strict_reader),
+        lenient_reader: text(rawEx.lenient_reader),
+        one_change: text(rawEx.one_change),
+        not_checked: text(rawEx.not_checked),
+        tips: Array.isArray(rawEx.tips) ? rawEx.tips.filter((t): t is string => typeof t === 'string') : [],
+      }
+    : null;
+  return {
+    strict: isBand(twoMode.strict) ? twoMode.strict : 'No Fit',
+    lenient: isBand(twoMode.non_strict) ? twoMode.non_strict : 'No Fit',
+    bandsKnown: isBand(twoMode.strict) && isBand(twoMode.non_strict),
+    requirements,
+    fit,
+    ex,
+  };
+}
+
 export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
-  const { strict, non_strict: lenient, fit, explanation: ex, requirements } = twoMode;
+  const { strict, lenient, bandsKnown, fit, ex, requirements } = safeTwoMode(twoMode);
+  if (!bandsKnown) {
+    return (
+      <section data-testid="two-mode-panel" aria-label="Strict and non-strict reading">
+        <p data-testid="two-mode-unreadable" className="text-sm text-slate-700">
+          This reading could not be shown. Please run the analysis again.
+        </p>
+      </section>
+    );
+  }
   const isShown = (r: TwoModeResult['requirements'][number]) =>
     r.evidence_level === 'owned' || r.evidence_level === 'used' || Boolean(r.accepted_alternative);
   const shown = requirements.filter(isShown);
@@ -76,8 +135,8 @@ export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
         <div data-testid="two-mode-shown">
           <h3 className="text-sm font-bold">Shown in your resume</h3>
           <ul className="text-sm space-y-1 mt-1">
-            {shown.map((r) => (
-              <li key={r.need}>
+            {shown.map((r, i) => (
+              <li key={`${i}-${r.need}`}>
                 {r.need}{r.core ? ' (core)' : ''}:{' '}
                 {r.evidence_level === 'owned' || r.evidence_level === 'used'
                   ? <span className="italic text-slate-600">&ldquo;{r.quote}&rdquo;</span>
@@ -92,8 +151,8 @@ export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
         <div data-testid="two-mode-not-shown">
           <h3 className="text-sm font-bold">Not shown</h3>
           <ul className="text-sm space-y-1 mt-1">
-            {notShown.map((r) => (
-              <li key={r.need}>
+            {notShown.map((r, i) => (
+              <li key={`${i}-${r.need}`}>
                 {r.need}{r.core ? ' (core)' : ''}:{' '}
                 {r.quote_verified === false
                   ? 'could not confirm'
@@ -112,7 +171,7 @@ export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
       )}
       {ex && ex.tips.length > 0 && (
         <ul className="text-sm list-disc pl-5">
-          {ex.tips.slice(0, 3).map((t) => <li key={t}>{t}</li>)}
+          {ex.tips.slice(0, 3).map((t, i) => <li key={`${i}-${t}`}>{t}</li>)}
         </ul>
       )}
 
