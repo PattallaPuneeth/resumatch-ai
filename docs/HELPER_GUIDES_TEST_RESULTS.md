@@ -57,3 +57,9 @@ Pairs: 92 older single-label pairs + 60 sealed pairs. Rules at b620f08, facts fr
 - Without those 15 sealed pairs: sealed 45 clean = strict 41 (91%), lenient 38 (84%).
 - Rule search on the combined key of 210 pairs (108 + 102 clean new): no candidate beats +1 (stale 9 years, drop rule C, close skill counts); none passes the bar. Rules unchanged.
 - Observed pattern not turned into a rule: 4 Salesforce-contract pairs with strong Java/Spring Boot backend are lenient Potential in the owner's notes (adjacent-backend bridge, capped at Potential for a 12-month contract) while the engine says No Fit, because the reader did not mark Java as a close skill. That is a fact-reading gap, not a counting-rule gap.
+
+## Owner's recheck of 15 sealed pairs (J2, J5, J9, J10, J11), 2026-12-16
+The earlier labels were wrong for several pairs (notes were on the wrong resumes). After the recheck: strict 9/15 agree with the current rules, lenient 13/15.
+Strict misses (6): 3 where owner says Potential and engine says Good (only a minor listed item missing: OpenShift, "reverse engineer", IEEE); 3 where owner says No (hard must-have AWX/Tower missing or ~1 yr Ansible, or Oracle+OpenShift missing) and engine says Potential.
+Lenient misses (2): cf4c8fa962 and dda98ea77b (owner No Fit: must-have AWX/Tower absent; engine Potential).
+Rules unchanged. Corrected labels saved in eval-inbox/recheck_15_sealed_pairs_reviewed.csv (local).
