@@ -36,6 +36,7 @@ export default function RootLayout({
           <footer className="border-t border-border bg-secondary py-8 text-center text-xs text-muted-foreground">
             <div className="container mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
               <span>ResuMatch · See how your resume reads to an applicant tracking system</span>
+              <a href="/rules" className="underline">Rules: strict and non-strict readings</a>
               <span>Your files stay private to your account</span>
             </div>
           </footer>

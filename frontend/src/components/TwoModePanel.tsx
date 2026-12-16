@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import type { FitBand, TwoModeResult } from '@/lib/apiClient';
 
 const BAND_STYLE: Record<FitBand, string> = {
@@ -39,6 +40,10 @@ export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
         />
       </div>
       {agree && <p className="text-xs text-slate-600">Both readers agree.</p>}
+      <p data-testid="rules-link" className="text-xs text-slate-700">
+        You decide which reading fits this job.{' '}
+        <Link href="/rules" className="font-semibold text-primary underline">Read the rules</Link> for when to use each one.
+      </p>
 
       <p data-testid="fit-meter" className="text-sm font-semibold text-foreground">
         {fit.core_total === 0 && fit.other_total === 0

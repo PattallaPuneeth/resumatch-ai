@@ -526,7 +526,7 @@ def _run_two_mode(resume_text: str, jd_text: str) -> dict[str, Any] | None:
         return None
     try:
         env = two_mode_env()
-        if not any(re.fullmatch(r"(GROQ|GEMINI)_API_KEY\d+", k) and v for k, v in env.items()):
+        if not any(re.fullmatch(r"(GROQ|GEMINI)_API_KEY\d*", k) and v for k, v in env.items()):
             return None
         res = analyze_two_mode(resume_text, jd_text, llm=groq_then_gemini(env), runs=1)
     except Exception:

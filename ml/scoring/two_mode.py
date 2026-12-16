@@ -92,6 +92,39 @@ def quote_ok(resume: str, quote: str, frac: float = 0.8) -> bool:
     return sum(w in rw for w in words) / len(words) >= frac
 
 
+def dated_career(resume: str, as_of: date | None = None) -> tuple[float | None, int | None]:
+    """Work years and last job end year from the resume's own dates, counted in code (overlaps merged).
+
+    Returns (total_years, latest_end_year); (None, None) when no dated job is found. The AI still decides
+    which jobs match the JD; this only stops it showing more years than the dates allow."""
+    from ml.scoring.item1_years import (
+        _experience_sections,
+        _interval_union_days,
+        _ranges_in_section,
+    )
+
+    today = as_of or date.today()
+    spans: list[tuple[date, date]] = []
+    for begin, end in _experience_sections(resume):
+        spans += [(a, b) for a, b, *_ in _ranges_in_section(resume, begin, end, today)]
+    if not spans:
+        return None, None
+    return round(_interval_union_days(spans) / 365.2425, 1), max(b for _, b in spans).year
+
+
+def _need_in_resume(resume: str, need: str) -> bool:
+    """True if the requirement's own words (not the AI's quote) are in the resume, so it is at least listed."""
+    sq = _squash(need)
+    if len(sq) >= 3 and sq in _squash(resume):
+        return True
+    words = [w for w in re.findall(r"[a-z0-9+#.]{3,}", str(need).lower()) if w not in _FILLER]
+    rw = set(re.findall(r"[a-z0-9+#.]{3,}", resume.lower()))
+    return bool(words) and all(w in rw for w in words)
+
+
+_FILLER = {"and", "the", "for", "with", "experience", "knowledge", "skills", "years", "strong", "good", "ability", "working", "using"}
+
+
 def bands_from_facts(
     facts: dict[str, Any], resume: str, *, as_of: date | None = None,
     quote_frac: float = 0.8, far_below_frac: float = 0.5, short_frac: float = 0.7, stale_years: int = 5,
@@ -104,7 +137,10 @@ def bands_from_facts(
         q["quote_verified"] = True
         if q.get("evidence_level") in ("owned", "used", "mentioned") and not quote_ok(resume, q.get("quote", ""), quote_frac):
             q["claimed_level"] = q["evidence_level"]  # what the AI said; shown only as "could not verify"
-            q["evidence_level"], q["quote_verified"] = "none", False
+            # A bad quote never proves use. If the need's own words are in the resume it is at least listed
+            # ("mentioned"); only when they are not there at all is it treated as missing.
+            q["evidence_level"] = "mentioned" if _need_in_resume(resume, str(q.get("need", ""))) else "none"
+            q["quote_verified"] = False
             unverified += 1
         reqs.append(q)
     core = [q for q in reqs if q.get("core")]
@@ -117,6 +153,14 @@ def bands_from_facts(
     elig = [e for e in facts.get("eligibility_contradicted") or [] if _contains(resume, str(e.get("quote", "")))]
     yrs = facts.get("years") or {}
     asked, shown, last = yrs.get("asked"), yrs.get("shown_by_dates"), yrs.get("last_matching_job_end_year")
+    # years are checked in code: the AI cannot show more years, or a later job end, than the resume's dates allow
+    py_total, py_last = dated_career(resume, as_of)
+    if py_total is not None:
+        if _num(shown) and shown > py_total + 0.5:
+            shown = py_total
+        if _num(last) and py_last is not None and last > py_last:
+            last = py_last
+        yrs = {**yrs, "shown_by_dates": shown, "last_matching_job_end_year": last, "dated_total_years": py_total}
     far_below = _num(asked) and _num(shown) and asked > 0 and shown < far_below_frac * asked
     short = _num(asked) and _num(shown) and asked > 0 and shown < short_frac * asked
     stale = _num(last) and year - last > stale_years
@@ -169,7 +213,8 @@ def bands_from_facts(
         non_strict = GO if (core and core_ok and gaps <= 2 and not short and not stale) else PO
     if ORDER.index(non_strict) < ORDER.index(strict):  # non-strict is never below strict
         non_strict = strict
-    return {"strict": strict, "non_strict": non_strict, "unverified_quotes": unverified, "why": why, "requirements_checked": reqs}
+    return {"strict": strict, "non_strict": non_strict, "unverified_quotes": unverified, "why": why,
+            "requirements_checked": reqs, "years_checked": yrs}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -351,13 +396,13 @@ def analyze_two_mode(resume: str, jd: str, *, llm: Callable[[str, str], str], as
         res["eligibility_note"] = "The resume says an eligibility item is not met: " + "; ".join(
             str(e.get("item") or e.get("quote")) for e in contradicted)
     res["fit"] = fit_counts(reqs)
-    res["years"] = facts.get("years")
+    res["years"] = first.get("years_checked") or facts.get("years")
     n = len(reqs)
     agree = len(answers) == 1 or all((a[1]["strict"], a[1]["non_strict"]) == (strict, non_strict) for a in answers)
     res["confidence"] = "low" if (n and first["unverified_quotes"] / n > 0.34) or n == 0 else ("high" if agree else "medium")
     try:
         payload = {"strict": strict, "non_strict": non_strict, "reasons": first["why"], "requirements": reqs,
-                   "years": facts.get("years"), "eligibility": res["eligibility_note"]}
+                   "years": res["years"], "eligibility": res["eligibility_note"]}
         exp = parse(llm(EXPLAIN_SYSTEM_TWO, json.dumps(payload, ensure_ascii=False)))
         if not isinstance(exp, dict) or not exp.get("summary"):
             raise ValueError("explanation missing summary")

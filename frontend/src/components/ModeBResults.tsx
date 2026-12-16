@@ -112,6 +112,12 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
                 : ''}
             </p>
           )}
+          {item1Result?.twoMode && (
+            <p data-testid="header-two-modes" className="text-xs font-semibold text-slate-800">
+              Strict reader: {item1Result.twoMode.strict} · Non-strict reader: {item1Result.twoMode.non_strict}.{' '}
+              <a href="/rules" className="text-primary underline">Read the rules</a> and choose the reading that fits you.
+            </p>
+          )}
           {item1Result?.role_fit?.note && (
             <p data-testid="item1-role-fit" className="text-xs text-slate-700">
               {item1Result.role_fit.note}

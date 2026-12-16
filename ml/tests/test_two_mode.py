@@ -272,3 +272,33 @@ def test_non_core_only_listed_does_not_block_strict_good():
 def test_non_core_missing_still_blocks_strict_good():
     r = run(facts([req("Python", "used", "Built Python and SQL pipelines"), req("Kafka", "none", core=False)]))
     assert r["strict"] == PO
+
+
+# ---- years counted in code; bad quote does not erase a listed skill ----
+from ml.scoring.two_mode import dated_career  # noqa: E402
+
+DATED = "Experience\nBackend Developer, Acme  Jan 2020 - Dec 2022\nData Engineer, Beta  Jun 2021 - Present\n"
+
+
+def test_dated_career_merges_overlaps():
+    total, last = dated_career(DATED, date(2026, 6, 1))
+    assert last == 2026 and 5.0 <= total <= 6.6  # Jan 2020 to Jun 2026, overlap counted once
+
+
+def test_ai_cannot_show_more_years_than_dates_allow():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines")],
+              years={"asked": 5, "shown_by_dates": 15, "last_matching_job_end_year": 2026})
+    r = bands_from_facts(f, DATED + RESUME, as_of=AS_OF)
+    assert r["years_checked"]["shown_by_dates"] < 8
+    assert r["years_checked"]["dated_total_years"] > 5
+
+
+def test_failed_quote_on_a_listed_skill_becomes_mentioned_not_missing():
+    r = bands_from_facts(facts([req("Airflow", "used", "totally different words here")]), RESUME, as_of=AS_OF)
+    q = r["requirements_checked"][0]
+    assert q["evidence_level"] == "mentioned" and q["quote_verified"] is False
+
+
+def test_failed_quote_on_an_absent_skill_stays_missing():
+    r = bands_from_facts(facts([req("Kubernetes", "used", "ran Kubernetes clusters daily")]), RESUME, as_of=AS_OF)
+    assert r["requirements_checked"][0]["evidence_level"] == "none"

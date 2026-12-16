@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/lib/authContext';
-import { LayoutDashboard, User, LogOut, LogIn, UserPlus, Sparkles, Menu, X } from 'lucide-react';
+import { LayoutDashboard, User, LogOut, LogIn, UserPlus, Sparkles, Menu, X, BookOpen } from 'lucide-react';
 
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { href: '/analyze', label: 'Analyze', Icon: Sparkles },
   { href: '/account', label: 'Account', Icon: User },
+  { href: '/rules', label: 'Rules', Icon: BookOpen },
 ];
 
 const focusRing =
@@ -97,6 +98,13 @@ export function Navbar() {
           ) : (
             <>
               <Link
+                href="/rules"
+                className={`flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-md text-foreground hover:bg-secondary transition-colors min-h-[44px] ${focusRing}`}
+              >
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                Rules
+              </Link>
+              <Link
                 href="/login"
                 className={`flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-md text-foreground hover:bg-secondary transition-colors min-h-[44px] ${focusRing}`}
               >
@@ -164,6 +172,14 @@ export function Navbar() {
             </nav>
           ) : (
             <div className="flex flex-col space-y-2 pt-2">
+              <Link
+                href="/rules"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold border border-border text-foreground hover:bg-secondary min-h-[44px]"
+              >
+                <BookOpen className="h-5 w-5" aria-hidden="true" />
+                Rules
+              </Link>
               <Link
                 href="/login"
                 onClick={() => setMobileMenuOpen(false)}

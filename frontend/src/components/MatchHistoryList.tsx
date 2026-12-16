@@ -173,6 +173,11 @@ export function MatchHistoryList({
 
                   <div className="flex items-center gap-3 text-xs text-slate-500 flex-wrap">
                     <span>Evaluated {formattedDate}</span>
+                    {item.item1Result?.twoMode && (
+                      <span data-testid="history-two-modes" className="font-medium text-slate-700">
+                        Strict: {item.item1Result.twoMode.strict} · Non-strict: {item.item1Result.twoMode.non_strict}
+                      </span>
+                    )}
                     {item.subScores?.crossEncoderScore !== undefined && item.subScores.crossEncoderScore !== null && (
                       <span>Requirement fit: {item.subScores.crossEncoderScore}</span>
                     )}
