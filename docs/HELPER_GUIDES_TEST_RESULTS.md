@@ -48,3 +48,12 @@ Rules frozen at b620f08 BEFORE the agents ran. 33 Sonnet agents read facts only 
 - Decision: prompt v6 is NOT better. Lenient drops 10 pairs; v6 says "different role" 11 times vs 7 (more Potential -> No Fit in lenient).
 - The honest estimate for new data is the v6 row: about 70% strict, about 57% lenient, from the weaker fit of rules to facts they were not tuned on.
 - Single labels (191 older): 170 (v6) vs 171 (v5) inside range.
+
+## Owner's 152 newly labelled pairs (strict + lenient), 2026-12-16
+Pairs: 92 older single-label pairs + 60 sealed pairs. Rules at b620f08, facts from the earlier Claude reading (v5).
+- Current rules vs your labels: strict 137/152 (90%), lenient 133/152 (87%). The 92 older pairs are mostly ones where the engine already agreed with the old single label, so they are not an independent test.
+- Sealed 60 (rules never tuned on them): strict 48 (80%), lenient 46 (76%).
+- 50 pairs have a note that fits ANOTHER job better (heuristic): 35 older (engine agrees 97%/100%, probably a false alarm) and 15 sealed (engine agrees only 46%/53%): the V2X manager / Ansible jobs. Owner asked to recheck (file eval-inbox/suspect_notes_check_50.csv).
+- Without those 15 sealed pairs: sealed 45 clean = strict 41 (91%), lenient 38 (84%).
+- Rule search on the combined key of 210 pairs (108 + 102 clean new): no candidate beats +1 (stale 9 years, drop rule C, close skill counts); none passes the bar. Rules unchanged.
+- Observed pattern not turned into a rule: 4 Salesforce-contract pairs with strong Java/Spring Boot backend are lenient Potential in the owner's notes (adjacent-backend bridge, capped at Potential for a 12-month contract) while the engine says No Fit, because the reader did not mark Java as a close skill. That is a fact-reading gap, not a counting-rule gap.
