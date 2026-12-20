@@ -37,7 +37,7 @@ def test_non_ascii_token_is_rejected_with_401() -> None:
     resp = client.post(
         "/v1/rewriter/bullet",
         json=_PAYLOAD,
-        headers={"X-Internal-Token": ("t\u00f6ken-\u00e9" * 6).encode("latin-1")},
+        headers={b"X-Internal-Token": ("t\u00f6ken-\u00e9" * 6).encode("latin-1")},
     )
     assert resp.status_code == 401
 
