@@ -153,6 +153,10 @@ _FILLER = {"and", "the", "for", "with", "experience", "knowledge", "skills", "ye
 
 _LEVELS = ("owned", "used", "mentioned", "none")
 
+# Entry-level / internship profile: the resume says "intern", "trainee", "fresher" or "entry-level" at least twice.
+_ENTRY_RESUME = re.compile(r"\bintern(?:ship|s)?\b|\btrainee\b|\bfresher\b|entry[- ]level", re.I)
+_ENTRY_JOB = re.compile(r"\bintern(?:ship)?\b|\bjunior\b|\bjr\b|entry[- ]level|\btrainee\b|\bfresher\b|\bgraduate\b", re.I)
+
 
 def _flag(x: object) -> bool:
     """JSON true, or the string "true"/"yes" (some models quote booleans). Anything else is false."""
@@ -287,6 +291,12 @@ def bands_from_facts(
         why.append("the main core requirement is missing")
     if stale:
         why.append(f"last matching job ended more than {stale_years} years ago")
+    # An internship / entry-level profile against a job that is not entry-level is No Fit for the strict reader.
+    # Owner notes: "fails the Senior seniority threshold as an undergraduate intern" (633d3e). Tested on 260 labelled
+    # pairs: 7 fixed, 0 broken, 5 job groups, never below 5 fixes with any job group left out; none of the 7 is in the
+    # sealed 60. Jobs whose title says junior/entry-level/intern/graduate are exempt (not in the labelled data).
+    if len(_ENTRY_RESUME.findall(resume)) >= 2 and not _ENTRY_JOB.search(str(facts.get("role_jd") or "")):
+        why.append("an internship / entry-level profile for a job that is not entry-level")
     if why:
         strict = NO
     elif not reqs:

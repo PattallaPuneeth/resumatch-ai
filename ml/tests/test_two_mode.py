@@ -422,3 +422,21 @@ def test_explanation_keeps_a_fixed_shape(expl):
     assert isinstance(e["tips"], list) and all(isinstance(t, str) for t in e["tips"])
     assert e["one_change"] is None or isinstance(e["one_change"], str)
     assert isinstance(e["gaps"], list) and isinstance(e["strengths"], list)
+
+
+def test_internship_profile_for_a_non_entry_job_is_strict_no_fit():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines")], role_jd="Senior data engineer")
+    resume = RESUME + " Software Engineering Intern 2021. Data Analyst Intern 2020."
+    r = bands_from_facts(f, resume, as_of=AS_OF)
+    assert r["strict"] == NO and any("internship" in w for w in r["why"])
+
+
+def test_internship_profile_is_fine_for_an_entry_level_job():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines")], role_jd="Junior data analyst")
+    resume = RESUME + " Software Engineering Intern 2021. Data Analyst Intern 2020."
+    assert bands_from_facts(f, resume, as_of=AS_OF)["strict"] == GO
+
+
+def test_a_single_internship_mention_is_not_enough():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines")], role_jd="Senior data engineer")
+    assert bands_from_facts(f, RESUME + " Data Analyst Intern 2020.", as_of=AS_OF)["strict"] == GO
