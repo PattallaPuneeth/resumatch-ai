@@ -40,6 +40,8 @@ C. Requirements. List up to 6 must-haves from the JD, main ones first. A must-ha
 D. Years. Years the JD asks for, and years the resume shows from work-history DATES (not the summary line). Numbers or null. Also give the end year of the last job that matches the JD's work (null if unclear).
 E. Quality flags. List any of: template placeholder text left in the resume (for example [Job Title], [Number], [Skill]); the most recent job has no dates; dates that overlap or run backwards. Empty list if none.
 
+F. Extra facts. currently_employed: true if the resume's LATEST job has no end date or ends in Present/Current; false if it ended in the past; null if no dates. adjacent_technical_active: true if that latest job is an active technical role that is NOT the JD's kind of work but closely related (for example a Java developer for a .NET role); false otherwise; null if unclear. musts_total: how many separate required (not preferred) items the JD states, counted as written (0 to 12). musts_missing: how many of those the resume does not show at all.
+
 STEP 2 - COUNTS (from your own list)
 core_none = number of core requirements with evidence_level "none". core_mentioned = number of core requirements that are only "mentioned". noncore_gaps = number of NON-core must-haves that are none or mentioned.
 
@@ -62,6 +64,7 @@ Reply with ONLY this JSON, on valid JSON syntax, with no text before or after it
  "eligibility_contradicted":[{"item":str,"quote":str}],
  "requirements":[{"need":str (max 8 words),"core":bool,"evidence_level":"owned"|"used"|"mentioned"|"none","quote":str,"close_skill":str,"accepted_alternative":bool}],
  "years":{"asked":number|null,"shown_by_dates":number|null,"last_matching_job_end_year":number|null},
+ "currently_employed":bool|null,"adjacent_technical_active":bool|null,"musts_total":number|null,"musts_missing":number|null,
  "quality_flags":[str],"core_none":number,"core_mentioned":number,"noncore_gaps":number,
  "strict":"No Fit"|"Potential Fit"|"Good Fit","strict_reason":str (max 15 words),
  "non_strict":"No Fit"|"Potential Fit"|"Good Fit","non_strict_reason":str (max 15 words)}"""
@@ -215,6 +218,10 @@ def clean_facts(facts: object) -> dict[str, Any]:
         "eligibility_contradicted": [e for e in elig if isinstance(e, dict)] if isinstance(elig, list) else [],
         "quality_flags": [x for x in flags if isinstance(x, str) and x.strip()] if isinstance(flags, list) else [],
         "role_same": same if isinstance(same, bool) else None,
+        "currently_employed": f.get("currently_employed") if isinstance(f.get("currently_employed"), bool) else None,
+        "adjacent_technical_active": f.get("adjacent_technical_active") if isinstance(f.get("adjacent_technical_active"), bool) else None,
+        "musts_total": _as_number(f.get("musts_total")),
+        "musts_missing": _as_number(f.get("musts_missing")),
     }
 
 
@@ -317,6 +324,19 @@ def bands_from_facts(
     else:
         core_ok = all(q.get("evidence_level") in ("owned", "used") or q.get("accepted_alternative") for q in core)
         non_strict = GO if (core and core_ok and gaps <= 2 and not short and not stale) else PO
+    # Rule RA (owner's Engagement-Duration "Option 2": a person who is working now in a closely related technical role,
+    # and whose missing core item has a close skill, is Potential Fit for the lenient reader, not No Fit).
+    # Tested on 260 labelled pairs with extra facts: 4 fixed, 0 broken, 3 job groups, sealed 60 +1.
+    close_missing = sum(q.get("evidence_level") == "none" and bool(q.get("close_skill")) for q in core)
+    if (non_strict == NO and not elig and same is not False and facts.get("currently_employed") is True
+            and facts.get("adjacent_technical_active") is True and close_missing >= 1):
+        non_strict = PO
+    # Rule RC: when 60% or more of the JD's required items are missing, strict is No Fit even if the main items are shown.
+    # Tested on 260 labelled pairs with extra facts: 3 fixed, 0 broken, 3 job groups, sealed 60 +1.
+    mt, mm = facts.get("musts_total"), facts.get("musts_missing")
+    if strict == PO and _num(mt) and _num(mm) and mt >= 3 and mm >= 0.6 * mt:
+        why.append(f"{int(mm)} of {int(mt)} required items are missing")
+        strict = NO
     if ORDER.index(non_strict) < ORDER.index(strict):  # non-strict is never below strict
         non_strict = strict
     return {"strict": strict, "non_strict": non_strict, "unverified_quotes": unverified, "why": why,

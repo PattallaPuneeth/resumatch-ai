@@ -440,3 +440,23 @@ def test_internship_profile_is_fine_for_an_entry_level_job():
 def test_a_single_internship_mention_is_not_enough():
     f = facts([req("Python", "used", "Built Python and SQL pipelines")], role_jd="Senior data engineer")
     assert bands_from_facts(f, RESUME + " Data Analyst Intern 2020.", as_of=AS_OF)["strict"] == GO
+
+
+def test_rc_most_required_items_missing_is_strict_no_fit():
+    reqs = [req("Python", "used", "Built Python and SQL pipelines"), req("Kafka", "none", core=False)]
+    assert run(facts(reqs))["strict"] == PO
+    assert run(facts(reqs, musts_total=5, musts_missing=3))["strict"] == NO
+
+
+def test_rc_needs_at_least_three_required_items_and_the_facts():
+    reqs = [req("Python", "used", "Built Python and SQL pipelines"), req("Kafka", "none", core=False)]
+    assert run(facts(reqs, musts_total=2, musts_missing=2))["strict"] == PO
+    assert run(facts(reqs, musts_total=5, musts_missing=2))["strict"] == PO
+
+
+def test_ra_working_now_in_adjacent_technical_role_with_close_skill_is_lenient_potential():
+    reqs = [req("Snowflake", "none", close_skill="SQL"), req("Python", "none"), req("Airflow", "none")]
+    base = run(facts(reqs))
+    assert base["non_strict"] == NO
+    r = run(facts(reqs, currently_employed=True, adjacent_technical_active=True))
+    assert r["non_strict"] == PO and r["strict"] == NO
