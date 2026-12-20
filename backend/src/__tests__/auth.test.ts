@@ -157,6 +157,37 @@ describe('Phase 5: Accounts and Authentication Suite', () => {
 
       await cleanupTestUser(uId);
     });
+    it('trims the username at register so it can log in and duplicates are caught', async () => {
+      const username = `trimuser_${Date.now()}`;
+      const password = 'UniqueSuperPassword2026!';
+
+      const res1 = await app.inject({
+        method: 'POST',
+        url: '/v1/auth/register',
+        payload: { username: `  ${username}  `, password },
+      });
+      expect(res1.statusCode).toBe(201);
+      const uId = res1.json().user.id;
+      expect(res1.json().user.username).toBe(username);
+
+      try {
+        const dup = await app.inject({
+          method: 'POST',
+          url: '/v1/auth/register',
+          payload: { username, password },
+        });
+        expect(dup.statusCode).toBe(409);
+
+        const login = await app.inject({
+          method: 'POST',
+          url: '/v1/auth/login',
+          payload: { username, password },
+        });
+        expect(login.statusCode).toBe(200);
+      } finally {
+        await cleanupTestUser(uId);
+      }
+    });
   });
 
   // ---------------------------------------------------------------------------

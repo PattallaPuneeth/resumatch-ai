@@ -68,9 +68,26 @@ export function sanitizeNextRedirect(rawNext: string | null | undefined, fallbac
     return fallback;
   }
 
+  // Reject control characters and backslashes anywhere. Browsers drop tabs and
+  // newlines from URLs and read "\\" as "/", so "/\t/evil.com" or "/\n/evil.com"
+  // would otherwise become the protocol-relative "//evil.com".
+  if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) {
+    return fallback;
+  }
+
   // Reject paths containing colons before a question mark (e.g. /javascript:alert)
   const pathPart = trimmed.split('?')[0];
   if (pathPart.includes(':')) {
+    return fallback;
+  }
+
+  // Final check: resolved against a placeholder origin, the target must stay on it.
+  const base = 'https://same-origin.invalid';
+  try {
+    if (new URL(trimmed, base).origin !== base) {
+      return fallback;
+    }
+  } catch {
     return fallback;
   }
 

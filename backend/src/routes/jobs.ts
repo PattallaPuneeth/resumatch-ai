@@ -29,6 +29,38 @@ async function isQueuedOrRunning(
   }
 }
 
+const FINISHED_STATES = new Set(['completed', 'failed']);
+
+type ReplaceableQueue = {
+  getJob: (id: string) => Promise<{ getState: () => Promise<string>; remove: () => Promise<void> } | undefined>;
+  add: (name: string, data: any, opts: { jobId: string }) => Promise<unknown>;
+};
+
+/**
+ * Adds a job under a fixed id. BullMQ keeps finished jobs (removeOnComplete/removeOnFail),
+ * and add() with the id of a kept job silently does nothing, so a second "re-score" or
+ * "re-analyse" for the same pair never ran. A finished job under that id is removed first.
+ * Returns false, without adding, when a job under that id is still waiting or running.
+ */
+export async function enqueueReplacingFinished(
+  queue: ReplaceableQueue,
+  name: string,
+  data: any,
+  queueJobId: string
+): Promise<boolean> {
+  const existing = await queue.getJob(queueJobId);
+  if (existing) {
+    const state = await existing.getState();
+    if (FINISHED_STATES.has(state)) {
+      await existing.remove();
+    } else if (state !== 'unknown') {
+      return false;
+    }
+  }
+  await queue.add(name, data, { jobId: queueJobId });
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Validation Schemas
 // ---------------------------------------------------------------------------
@@ -281,16 +313,15 @@ export const jobsRoutes: FastifyPluginAsync = async (app) => {
 
       // Enqueue match scoring job
       try {
-        await matchScoringQueue.add(
+        await enqueueReplacingFinished(
+          matchScoringQueue as unknown as ReplaceableQueue,
           `match-${jobId}-${resumeId}`,
           withTraceContext(request, {
             jobId,
             resumeId,
             userId,
           }),
-          {
-            jobId: `match-${jobId}-${resumeId}`,
-          }
+          `match-${jobId}-${resumeId}`
         );
       } catch (queueErr) {
         request.log.error({ err: queueErr, jobId, resumeId }, 'Failed to enqueue match scoring job');
@@ -527,16 +558,19 @@ export const jobsRoutes: FastifyPluginAsync = async (app) => {
       // Enqueue analysis job guarded by usage metering
       await withMeter(request, reply, 'analyses', async () => {
         try {
-          await analysisQueue.add(
+          const added = await enqueueReplacingFinished(
+            analysisQueue as unknown as ReplaceableQueue,
             `analysis-${jobId}-${resumeId}`,
             withTraceContext(request, {
               jobId,
               resumeId,
             }),
-            {
-              jobId: `analysis-${jobId}-${resumeId}`,
-            }
+            `analysis-${jobId}-${resumeId}`
           );
+          if (!added) {
+            // The same analysis is already queued or running: don't charge twice.
+            await usageService.refund(userId, 'analyses', 1);
+          }
         } catch (queueErr) {
           await usageService.refund(userId, 'analyses', 1);
           request.log.error({ err: queueErr, jobId, resumeId }, 'Failed to enqueue structured analysis job');

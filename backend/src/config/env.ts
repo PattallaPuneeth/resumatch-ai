@@ -94,6 +94,12 @@ export const EnvSchema = z.object({
       return false;
     })
     .default(false),
+  // How many proxies sit in front of this server (e.g. 1 on Render, 2 if the
+  // Next.js rewrite proxy is also in the path). When set together with
+  // TRUST_PROXY=true, only that many X-Forwarded-For hops are trusted, so a
+  // client cannot pick its own IP by sending a fake first entry. When unset,
+  // every hop is trusted (the old behaviour).
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(10).optional(),
   CORS_ORIGIN: z.string().default('http://localhost:3000,http://127.0.0.1:3000'),
 
   // Per-user resume upload cap
@@ -101,6 +107,9 @@ export const EnvSchema = z.object({
 
   // Python ML Service
   ML_SERVICE_URL: z.string().url().default('http://localhost:8000'),
+  // Upper bound on a synchronous call to the ML service (rewriter, improvements,
+  // listing scores). The ML side gives up on the AI after 45 s by default.
+  ML_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
   INTERNAL_API_TOKEN: z
     .string({ error: (issue) => (issue.input === undefined ? 'INTERNAL_API_TOKEN is required and must be at least 32 characters' : undefined) })
     .min(32, 'INTERNAL_API_TOKEN must be at least 32 characters')

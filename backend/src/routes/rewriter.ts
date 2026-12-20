@@ -132,6 +132,7 @@ export const rewriterRoutes: FastifyPluginAsync = async (app) => {
         try {
           const mlUrl = `${env.ML_SERVICE_URL}/v1/rewriter/bullet`;
           const mlRes = await fetch(mlUrl, {
+            signal: AbortSignal.timeout(env.ML_REQUEST_TIMEOUT_MS),
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

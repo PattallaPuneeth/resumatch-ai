@@ -13,9 +13,16 @@ pnpm-debug.log*
 .env.test.local
 .env.production.local
 *.env
+.env.*
 
 # Keep .env.example
 !.env.example
+
+# Local review pages and hand-off bundles hold real resume text: never commit them
+review_tool*.html
+*handoff_pack*/
+*handoff_pack*.zip
+eval-inbox/**/*_ANSWERS_do_not_open.csv
 
 # Build outputs
 dist/

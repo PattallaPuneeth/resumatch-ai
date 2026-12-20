@@ -10,6 +10,10 @@ export class RedisUnavailableError extends Error {
 }
 
 export function getClientIp(request: FastifyRequest): string {
+  if (env.TRUST_PROXY && env.TRUST_PROXY_HOPS !== undefined) {
+    // Fastify already resolved the client IP from the trusted hops only.
+    return request.ip || '127.0.0.1';
+  }
   if (env.TRUST_PROXY) {
     const xff = request.headers['x-forwarded-for'];
     if (typeof xff === 'string' && xff.trim() !== '') {

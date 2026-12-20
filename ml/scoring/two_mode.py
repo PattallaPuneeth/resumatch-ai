@@ -18,8 +18,6 @@ from collections.abc import Callable
 from datetime import date
 from typing import Any, TypeGuard
 
-from ml.scoring.hybrid import _contains
-
 NO, PO, GO = "No Fit", "Potential Fit", "Good Fit"
 ORDER = (NO, PO, GO)
 
@@ -78,17 +76,43 @@ def _num(x: object) -> TypeGuard[float]:
     return isinstance(x, int | float) and not isinstance(x, bool)
 
 
-def quote_ok(resume: str, quote: str, frac: float = 0.8) -> bool:
-    """True if the quote is really in the resume: exact (spacing/case ignored) or >=80% of its words appear."""
+def _norm_text(t: object) -> str:
+    """Lower-case, punctuation to spaces, single spaces (keeps + # . so C++, C#, .NET survive)."""
+    return " ".join(re.sub(r"[^a-z0-9+#.]+", " ", str(t or "").lower()).split())
+
+
+def _contains(resume: str, quote: str) -> bool:
+    """The quote appears in the resume as whole words (spacing, case and punctuation ignored).
+
+    Whole words: "Java" is not found inside "JavaScript", "SQL" not inside "MySQL", "Git" not inside
+    "digital". Short skills such as "C#", "Go" or "R" are allowed (no minimum length)."""
+    q = _norm_text(quote).strip(" .")
+    if not q:
+        return False
+    pattern = r"(?<![a-z0-9+#])" + re.escape(q) + r"(?![a-z0-9+#])"
+    return re.search(pattern, _norm_text(resume)) is not None
+
+
+def _words(t: object) -> list[str]:
+    return re.findall(r"[a-z0-9+#.]{3,}", str(t or "").lower())
+
+
+def quote_ok(resume: str, quote: str, frac: float = 0.8, need: str = "") -> bool:
+    """True if the quote is really in the resume: exact (whole words; spacing/case ignored) or >=80% of its words.
+
+    The 80%-of-words fallback forgives small slips in long quotes, but never the requirement's own words:
+    a quote that adds the very skill being checked (e.g. "Kubernetes") to otherwise real text is rejected."""
     if _contains(resume, quote):
         return True
     sq = _squash(quote)
     if len(sq) >= 6 and sq in _squash(resume):
         return True
-    words = re.findall(r"[a-z0-9+#.]{3,}", str(quote).lower())
+    words = _words(quote)
     if len(words) < 2:
         return False
-    rw = set(re.findall(r"[a-z0-9+#.]{3,}", resume.lower()))
+    rw = set(_words(resume))
+    if any(w not in rw for w in set(words) & (set(_words(need)) - _FILLER)):
+        return False
     return sum(w in rw for w in words) / len(words) >= frac
 
 
@@ -114,15 +138,80 @@ def dated_career(resume: str, as_of: date | None = None) -> tuple[float | None, 
 
 def _need_in_resume(resume: str, need: str) -> bool:
     """True if the requirement's own words (not the AI's quote) are in the resume, so it is at least listed."""
-    sq = _squash(need)
-    if len(sq) >= 3 and sq in _squash(resume):
+    if _contains(resume, need):
         return True
-    words = [w for w in re.findall(r"[a-z0-9+#.]{3,}", str(need).lower()) if w not in _FILLER]
-    rw = set(re.findall(r"[a-z0-9+#.]{3,}", resume.lower()))
+    sq = _squash(need)
+    if len(sq) >= 6 and sq in _squash(resume):  # "PowerBI" vs "Power BI"
+        return True
+    words = [w for w in _words(need) if w not in _FILLER]
+    rw = set(_words(resume))
     return bool(words) and all(w in rw for w in words)
 
 
 _FILLER = {"and", "the", "for", "with", "experience", "knowledge", "skills", "years", "strong", "good", "ability", "working", "using"}
+
+
+_LEVELS = ("owned", "used", "mentioned", "none")
+
+
+def _flag(x: object) -> bool:
+    """JSON true, or the string "true"/"yes" (some models quote booleans). Anything else is false."""
+    return x is True or (isinstance(x, str) and x.strip().lower() in ("true", "yes"))
+
+
+def _as_number(x: object) -> float | None:
+    """5, 5.5, "5", "5+", "5 years" -> number; anything else (null, "none", "", lists) -> None."""
+    v: float | None = None
+    if _num(x):
+        v = float(x)
+    elif isinstance(x, str) and (m := re.match(r"\s*(\d+(?:\.\d+)?)", x)):
+        v = float(m.group(1))
+    return int(v) if v is not None and v.is_integer() else v
+
+
+def clean_facts(facts: object) -> dict[str, Any]:
+    """Give the AI's facts the shape the rules expect, so odd output can never crash or loosen the rules.
+
+    - requirements: only objects, at most 6; evidence_level lower-cased, and anything unknown is "none"
+      (an unknown level must not skip the quote check); core / accepted_alternative true only when the
+      model says true.
+    - years: numbers or None; eligibility and quality flags: only well-formed entries.
+    """
+    f: dict[str, Any] = facts if isinstance(facts, dict) else {}
+    raw_reqs = f.get("requirements")
+    reqs: list[dict[str, Any]] = []
+    for q in raw_reqs if isinstance(raw_reqs, list) else []:
+        if not isinstance(q, dict):
+            continue
+        level = str(q.get("evidence_level") or "").strip().lower()
+        reqs.append({
+            **q,
+            "need": str(q.get("need") or ""),
+            "quote": q.get("quote") if isinstance(q.get("quote"), str) else "",
+            "evidence_level": level if level in _LEVELS else "none",
+            "core": _flag(q.get("core")),
+            "accepted_alternative": _flag(q.get("accepted_alternative")),
+            "close_skill": q.get("close_skill") if isinstance(q.get("close_skill"), str) else "",
+        })
+        if len(reqs) == 6:
+            break
+    raw_yrs = f.get("years")
+    yrs: dict[str, Any] = raw_yrs if isinstance(raw_yrs, dict) else {}
+    years = {k: _as_number(yrs.get(k)) for k in ("asked", "shown_by_dates", "last_matching_job_end_year")}
+    elig = f.get("eligibility_contradicted")
+    flags = f.get("quality_flags")
+    role_type = f.get("role_type")
+    same = f.get("role_same", role_type.get("same") if isinstance(role_type, dict) else None)
+    if isinstance(same, str):
+        same = {"true": True, "false": False}.get(same.strip().lower())
+    return {
+        **f,
+        "requirements": reqs,
+        "years": years,
+        "eligibility_contradicted": [e for e in elig if isinstance(e, dict)] if isinstance(elig, list) else [],
+        "quality_flags": [x for x in flags if isinstance(x, str) and x.strip()] if isinstance(flags, list) else [],
+        "role_same": same if isinstance(same, bool) else None,
+    }
 
 
 def bands_from_facts(
@@ -131,11 +220,14 @@ def bands_from_facts(
 ) -> dict[str, Any]:
     """Return {"strict", "non_strict", "unverified_quotes", "why"} from the facts the AI returned."""
     year = (as_of or date.today()).year
+    facts = clean_facts(facts)
     reqs, unverified = [], 0
-    for q in facts.get("requirements") or []:
+    for q in facts["requirements"]:
         q = dict(q)
         q["quote_verified"] = True
-        if q.get("evidence_level") in ("owned", "used", "mentioned") and not quote_ok(resume, q.get("quote", ""), quote_frac):
+        if q["evidence_level"] in ("owned", "used", "mentioned") and not quote_ok(
+            resume, q["quote"], quote_frac, need=q["need"]
+        ):
             q["claimed_level"] = q["evidence_level"]  # what the AI said; shown only as "could not verify"
             # A bad quote never proves use. If the need's own words are in the resume it is at least listed
             # ("mentioned"); only when they are not there at all is it treated as missing.
@@ -149,8 +241,8 @@ def bands_from_facts(
     core_ment = sum(q.get("evidence_level") == "mentioned" for q in core)
     gaps = sum(q.get("evidence_level") in ("none", "mentioned") for q in noncore)
     gaps_none = sum(q.get("evidence_level") == "none" for q in noncore)
-    same = facts.get("role_same", (facts.get("role_type") or {}).get("same"))
-    elig = [e for e in facts.get("eligibility_contradicted") or [] if _contains(resume, str(e.get("quote", "")))]
+    same = facts["role_same"]
+    elig = [e for e in facts["eligibility_contradicted"] if _contains(resume, str(e.get("quote", "")))]
     yrs = facts.get("years") or {}
     asked, shown, last = yrs.get("asked"), yrs.get("shown_by_dates"), yrs.get("last_matching_job_end_year")
     # years are checked in code: the AI cannot show more years, or a later job end, than the resume's dates allow
@@ -158,13 +250,17 @@ def bands_from_facts(
     if py_total is not None:
         if _num(shown) and shown > py_total + 0.5:
             shown = py_total
+        elif not _num(shown):
+            # the AI gave no number: matching years can never exceed all dated work, so the dated total is a
+            # safe upper bound (a 4-year career is still "far below" a 15-year ask)
+            shown = py_total
         if _num(last) and py_last is not None and last > py_last:
             last = py_last
         yrs = {**yrs, "shown_by_dates": shown, "last_matching_job_end_year": last, "dated_total_years": py_total}
     far_below = _num(asked) and _num(shown) and asked > 0 and shown < far_below_frac * asked
     short = _num(asked) and _num(shown) and asked > 0 and shown < short_frac * asked
     stale = _num(last) and year - last > stale_years
-    flags = [f for f in facts.get("quality_flags") or [] if f]
+    flags = facts["quality_flags"]
     why: list[str] = []
 
     if elig:
@@ -253,11 +349,13 @@ def _median_band(bands: list[str]) -> str:
     return ORDER[sorted(ORDER.index(b) for b in bands)[len(bands) // 2]]
 
 
-def pinned_llm(env: dict[str, str], provider: str = "groq") -> Callable[[str, str], str]:
+def pinned_llm(
+    env: dict[str, str], provider: str = "groq", *, max_tries: int = 40, deadline_s: float | None = None
+) -> Callable[[str, str], str]:
     """One provider for every call, so repeat runs do not hop between different models."""
     from ml.evalkit.ai_clean import Rotor
 
-    ask: Callable[[str, str], str] = Rotor(env, only=(provider,)).ask
+    ask: Callable[[str, str], str] = Rotor(env, only=(provider,), max_tries=max_tries, deadline_s=deadline_s).ask
     return ask
 
 
@@ -289,9 +387,16 @@ class FallbackLLM:
         raise RuntimeError(f"all providers failed: {last}")
 
 
-def groq_then_gemini(env: dict[str, str]) -> FallbackLLM:
-    """Groq for every call; Gemini only when Groq fails (out of quota, dead keys, errors)."""
-    return FallbackLLM(pinned_llm(env, "groq"), pinned_llm(env, "gemini"))
+def groq_then_gemini(
+    env: dict[str, str], *, max_tries: int = 40, deadline_s: float | None = None
+) -> FallbackLLM:
+    """Groq for every call; Gemini only when Groq fails (out of quota, dead keys, errors).
+
+    The live match path passes small `max_tries` / `deadline_s` so each call gives up in seconds, not minutes."""
+    return FallbackLLM(
+        pinned_llm(env, "groq", max_tries=max_tries, deadline_s=deadline_s),
+        pinned_llm(env, "gemini", max_tries=max_tries, deadline_s=deadline_s),
+    )
 
 
 def fit_counts(reqs: list[dict[str, Any]]) -> dict[str, int]:
@@ -320,7 +425,8 @@ def two_mode_env(path: str | None = None) -> dict[str, str]:
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                env.setdefault(k.strip(), v.strip().strip("\"'"))
+                if not env.get(k.strip()):  # an empty process value (compose `${VAR:-}`) is "not set"
+                    env[k.strip()] = v.strip().strip("\"'")
     except (OSError, ValueError):  # missing or badly encoded .env: use the process environment only
         pass
     return env
@@ -353,6 +459,26 @@ def _fallback_explanation(res: dict[str, Any], reqs: list[dict[str, Any]]) -> di
     }
 
 
+def _clean_explanation(exp: dict[str, Any], res: dict[str, Any], reqs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Keep the explanation's shape fixed (strings stay strings, lists stay lists) so the page never breaks.
+
+    A missing or wrongly typed field takes the code-built fallback's value."""
+    base = _fallback_explanation(res, reqs)
+    out: dict[str, Any] = dict(base)
+    for key in ("summary", "strict_reader", "lenient_reader", "not_checked"):
+        if isinstance(exp.get(key), str) and exp[key].strip():
+            out[key] = exp[key]
+    one = exp.get("one_change")
+    out["one_change"] = one if isinstance(one, str) and one.strip() else None
+    out["tips"] = [t for t in exp.get("tips") or [] if isinstance(t, str) and t.strip()][:3] \
+        if isinstance(exp.get("tips"), list) else []
+    out["strengths"] = [s for s in exp.get("strengths") or [] if isinstance(s, dict)][:3]
+    gaps = exp.get("gaps")
+    if isinstance(gaps, list):
+        out["gaps"] = [g for g in gaps if isinstance(g, dict) and isinstance(g.get("need"), str)][:4]
+    return out
+
+
 def analyze_two_mode(resume: str, jd: str, *, llm: Callable[[str, str], str], as_of: date | None = None, runs: int = 1) -> dict[str, Any]:
     """Run the two-mode pipeline. `llm(system, user)` returns raw text; use pinned_llm() for steady results.
 
@@ -366,14 +492,15 @@ def analyze_two_mode(resume: str, jd: str, *, llm: Callable[[str, str], str], as
     answers: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for _ in range(max(1, runs)):
         parsed: dict[str, Any] | None = None
-        for _attempt in (1, 2):  # one retry when the JSON is broken
+        for _attempt in (1, 2):  # one retry when the JSON is broken or has the wrong shape
             try:
                 parsed = parse(llm(PROMPT_V5, user_prompt(jd, resume)))
+                if not isinstance(parsed, dict):
+                    raise ValueError("facts are not a JSON object")
+                answers.append((parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)))
                 break
             except Exception:  # noqa: BLE001
                 parsed = None
-        if parsed:
-            answers.append((parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)))
     if not answers:
         return {"source": "unavailable", "strict": None, "non_strict": None, "confidence": "none",
                 "eligibility_note": ELIGIBILITY_NOTE, "requirements": [], "explanation": None, "why": []}
@@ -409,7 +536,7 @@ def analyze_two_mode(resume: str, jd: str, *, llm: Callable[[str, str], str], as
         ok_quotes = {q["quote"] for q in reqs if q.get("quote_verified") and q.get("quote")
                        and q.get("evidence_level") in ("owned", "used")}
         exp["strengths"] = [s for s in exp.get("strengths") or [] if isinstance(s, dict) and s.get("quote") in ok_quotes]
-        res["explanation"] = exp
+        res["explanation"] = _clean_explanation(exp, res, reqs)
     except Exception:  # noqa: BLE001
         res["explanation"] = _fallback_explanation(res, reqs)
     return res

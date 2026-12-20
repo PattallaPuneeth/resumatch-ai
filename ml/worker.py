@@ -7,6 +7,8 @@ import signal
 import socket
 import threading
 import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from types import FrameType
 from typing import Any, Literal
@@ -31,6 +33,7 @@ from ml.pipelines.embeddings.repository import (
 )
 from ml.pipelines.intake.exceptions import (
     CorruptFileError,
+    DocumentParsingError,
     EncryptedPdfError,
     OcrDeferredError,
     StorageObjectNotFoundError,
@@ -252,6 +255,15 @@ async def process_parse_document(job: Job, token: str | None = None) -> dict[str
         return await _process_parse_document(job, token, allow_ocr=not settings.ocr_queue_enabled)
 
 
+def _is_final_attempt(job: Job) -> bool:
+    """True when BullMQ will not retry this job after it fails now."""
+    try:
+        attempts = int((job.opts or {}).get("attempts") or 1)
+        return int(job.attemptsMade or 0) + 1 >= attempts
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
 async def process_ocr_document(job: Job, token: str | None = None) -> dict[str, Any]:
     """Traced entry point for scanned PDFs deferred from resume-parsing-queue."""
     with stage_span("job", carrier=queue_carrier(job.data), queue=OCR_QUEUE_NAME):
@@ -409,6 +421,23 @@ async def _process_parse_document(
         }
     except Exception as e:
         logger.exception("Unexpected error processing resume %s: %s", resume_id, e)
+        if _is_final_attempt(job):
+            # No retry is left: without this the resume stays EXTRACTING / OCR_PROCESSING
+            # forever and the backend answers "already processing" to every user retry.
+            await asyncio.to_thread(
+                mark_resume_failed, resume_id, DocumentParsingError.error_code,
+                DocumentParsingError.safe_message,
+            )
+            await publish_user_event(
+                user_id,
+                "RESUME_STATUS",
+                {
+                    "resumeId": resume_id,
+                    "status": "FAILED",
+                    "errorCode": DocumentParsingError.error_code,
+                    "errorMessage": DocumentParsingError.safe_message,
+                },
+            )
         # Transient / infrastructure error: let BullMQ retry with configured exponential backoff
         raise e
     finally:
@@ -517,18 +546,55 @@ async def _process_embed_document(job: Job, token: str | None = None) -> dict[st
         raise e
 
 
+# Two-mode makes slow network calls to AI providers. It gets its own small pool so a slow or
+# rate-limited provider can never use up the default executor that parsing, DB access, embedding
+# and reranking share.
+_TWO_MODE_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="two-mode")
+TWO_MODE_TIMEOUT_S = 90.0
+
+
+def _env_number(env: dict[str, str], name: str, default: float) -> float:
+    try:
+        return float(env.get(name) or default)
+    except ValueError:
+        return default
+
+
+def _within_budget(
+    llm: Callable[[str, str], str], end: float
+) -> Callable[[str, str], str]:
+    """Refuse to start another AI call once the overall budget is spent.
+
+    The worker stops waiting at the same moment, so a later call would only burn quota."""
+
+    def call(system: str, user: str) -> str:
+        if time.monotonic() >= end:
+            raise TimeoutError("two-mode time budget spent")
+        return llm(system, user)
+
+    return call
+
+
 def _run_two_mode(resume_text: str, jd_text: str) -> dict[str, Any] | None:
     """Strict and non-strict bands plus the explanation (AI-facts pipeline).
 
     None when no AI key is set, it is switched off (TWO_MODE_ENABLED=0) or the AI is down;
-    the match then keeps only the older assessment."""
+    the match then keeps only the older assessment. Each AI call is capped (TWO_MODE_MAX_TRIES
+    requests, TWO_MODE_CALL_DEADLINE_S seconds per provider) and no new call starts after
+    TWO_MODE_TIMEOUT_S, so the thread ends soon after the worker stops waiting for it."""
     if os.environ.get("TWO_MODE_ENABLED", "1") == "0":
         return None
     try:
         env = two_mode_env()
         if not any(re.fullmatch(r"(GROQ|GEMINI)_API_KEY\d*", k) and v for k, v in env.items()):
             return None
-        res = analyze_two_mode(resume_text, jd_text, llm=groq_then_gemini(env), runs=1)
+        end = time.monotonic() + TWO_MODE_TIMEOUT_S
+        llm = groq_then_gemini(
+            env,
+            max_tries=int(_env_number(env, "TWO_MODE_MAX_TRIES", 3)),
+            deadline_s=_env_number(env, "TWO_MODE_CALL_DEADLINE_S", 25),
+        )
+        res = analyze_two_mode(resume_text, jd_text, llm=_within_budget(llm, end), runs=1)
     except Exception:
         logger.exception("Two-mode assessment failed; continuing without it")
         return None
@@ -539,6 +605,44 @@ async def process_match_scoring(job: Job, token: str | None = None) -> dict[str,
     """Traced entry point; the span joins the backend request that enqueued the job."""
     with stage_span("job", carrier=queue_carrier(job.data), queue="match-scoring-queue"):
         return await _process_match_scoring(job, token)
+
+
+
+# The two-reader prompt keeps only the first 6000 characters of the job text
+# (ml.evalkit.llm_judge.user_prompt). Stay a little under that so redaction can't push
+# the skill lists past the cut.
+TWO_MODE_JD_CHAR_LIMIT = 5800
+
+
+def job_text_for_scoring(
+    title: str,
+    description: str,
+    required: list[Any],
+    preferred: list[Any],
+    limit: int | None = None,
+) -> str:
+    """Job text for the scorers: title, description, then the structured skill lists.
+
+    The skill lists come last, so when the whole text is longer than ``limit`` the AI
+    prompt's own cut would drop exactly the skills the user entered. With a limit, the
+    description is shortened instead and the skill lists are kept whole. Text that
+    already fits is returned unchanged.
+    """
+    tail = "\n".join(
+        [
+            "Required Skills:",
+            *[f"- {skill}" for skill in required],
+            "Preferred Skills:",
+            *[f"- {skill}" for skill in preferred],
+        ]
+    )
+    full = "\n".join([title, description, tail])
+    if limit is None or len(full) <= limit:
+        return full
+    room = limit - len(title) - len(tail) - 2
+    if room <= 0:
+        return full[:limit]
+    return "\n".join([title, description[:room], tail])
 
 
 async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str, Any]:
@@ -579,15 +683,15 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
 
     structured_required = stored_req if isinstance(stored_req, list) else []
     structured_preferred = stored_pref if isinstance(stored_pref, list) else []
-    item1_jd = "\n".join(
-        [
-            job_title,
-            job_desc,
-            "Required Skills:",
-            *[f"- {skill}" for skill in structured_required],
-            "Preferred Skills:",
-            *[f"- {skill}" for skill in structured_preferred],
-        ]
+    item1_jd = job_text_for_scoring(
+        job_title, job_desc, structured_required, structured_preferred
+    )
+    two_mode_jd = job_text_for_scoring(
+        job_title,
+        job_desc,
+        structured_required,
+        structured_preferred,
+        limit=TWO_MODE_JD_CHAR_LIMIT,
     )
     try:
         item1_result = await asyncio.to_thread(
@@ -608,7 +712,10 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
 
     try:  # never let the extra reading hold up or fail the match
         two_mode = await asyncio.wait_for(
-            asyncio.to_thread(_run_two_mode, resume_raw_text, item1_jd), timeout=90
+            asyncio.get_running_loop().run_in_executor(
+                _TWO_MODE_POOL, _run_two_mode, resume_raw_text, two_mode_jd
+            ),
+            timeout=TWO_MODE_TIMEOUT_S,
         )
     except Exception:
         logger.warning("Two-mode assessment skipped for resume %s and job %s", resume_id, job_id)

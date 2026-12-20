@@ -55,8 +55,14 @@ PHONE = re.compile(r"(\+?\d[\d\s().-]{8,}\d)")
 LINK = re.compile(r"(https?://\S+|www\.\S+|linkedin\.com/\S+|github\.com/\S+)", re.I)
 
 
+def _phone_or_keep(m: re.Match[str]) -> str:
+    from ml.pipelines.llm.safety import is_year_span
+
+    return m.group(0) if is_year_span(m.group(0)) else "[phone]"
+
+
 def redact(t: str) -> str:
-    return LINK.sub("[link]", PHONE.sub("[phone]", EMAIL.sub("[email]", t)))
+    return LINK.sub("[link]", PHONE.sub(_phone_or_keep, EMAIL.sub("[email]", t)))
 
 
 def load_env() -> dict[str, str]:

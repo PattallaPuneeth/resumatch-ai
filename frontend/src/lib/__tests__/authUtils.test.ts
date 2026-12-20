@@ -17,6 +17,23 @@ describe('Auth Utilities & Open-Redirect Defense', () => {
       expect(sanitizeNextRedirect('data:text/html,evil')).toBe('/dashboard');
     });
 
+    it('rejects paths that browsers turn into another origin (tab, newline, backslash)', () => {
+      // URLSearchParams has already decoded %09 / %0A by the time the value arrives
+      expect(sanitizeNextRedirect('/\t/attacker.example.com')).toBe('/dashboard');
+      expect(sanitizeNextRedirect('/\n/attacker.example.com')).toBe('/dashboard');
+      expect(sanitizeNextRedirect('/\r\n/attacker.example.com')).toBe('/dashboard');
+      expect(sanitizeNextRedirect('/\\attacker.example.com')).toBe('/dashboard');
+      expect(sanitizeNextRedirect('/a\\..\\/attacker.example.com')).toBe('/dashboard');
+      expect(sanitizeNextRedirect(new URLSearchParams('next=/%09/attacker.example.com').get('next'))).toBe(
+        '/dashboard',
+      );
+    });
+
+    it('still accepts ordinary paths with encoded characters', () => {
+      expect(sanitizeNextRedirect('/jobs?q=data%20engineer')).toBe('/jobs?q=data%20engineer');
+      expect(sanitizeNextRedirect('/resumes/abc#top')).toBe('/resumes/abc#top');
+    });
+
     it('rejects protocol-relative and malformed relative paths', () => {
       expect(sanitizeNextRedirect('//attacker.example.com')).toBe('/dashboard');
       expect(sanitizeNextRedirect('/\\attacker.example.com')).toBe('/dashboard');

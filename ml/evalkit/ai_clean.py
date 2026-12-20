@@ -24,6 +24,7 @@ from typing import Any
 import requests
 
 from ml.evalkit.llm_judge import ROOT, load_env, parse, redact
+from ml.pipelines.llm.config import DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_PRIMARY_MODEL
 
 csv.field_size_limit(10**9)
 CACHE = ROOT / "eval-output" / "clean_cache"
@@ -60,15 +61,37 @@ def build_pool(env: dict[str, str]) -> list[tuple[str, str, str]]:
     return pool
 
 
+class RequestRejected(RuntimeError):
+    """The provider refused the request itself (bad model name, too large, malformed): every key would fail."""
+
+
+# Quota messages that mean a key is out for the day: retrying it only wastes time.
+_DEAD_429 = ("no credits remaining", "insufficient_quota", "tokens per day", "per day (", "perday")
+
+
 class Rotor:
-    def __init__(self, env: dict[str, str], only: tuple[str, ...] | None = None):
+    """Rotates AI keys. `max_tries` caps the requests per `ask`; `deadline_s` caps its total time (None = no cap).
+
+    The eval tools keep the defaults (many tries, no deadline). The live match path passes small limits so a
+    slow or refusing provider gives up quickly instead of holding a worker thread for minutes."""
+
+    def __init__(
+        self,
+        env: dict[str, str],
+        only: tuple[str, ...] | None = None,
+        *,
+        max_tries: int = 40,
+        deadline_s: float | None = None,
+    ):
         self.env = env
         self.pool = [p for p in build_pool(env) if only is None or p[0] in only]
         self.dead: set[str] = set()
         self.cool: dict[str, float] = {}
         self.cycle = itertools.cycle(range(len(self.pool)))
+        self.max_tries = max(1, max_tries)
+        self.deadline_s = deadline_s
 
-    def pick(self) -> tuple[str, str, str]:
+    def pick(self, end: float | None = None) -> tuple[str, str, str]:
         while True:
             with _lock:
                 alive = [p for p in self.pool if p[1] not in self.dead]
@@ -78,51 +101,65 @@ class Rotor:
                     p = self.pool[next(self.cycle)]
                     if p[1] not in self.dead and self.cool.get(p[1], 0) <= time.time():
                         return p
+            if end is not None and time.monotonic() + 2 > end:
+                raise TimeoutError("every key is resting and the deadline is near")
             time.sleep(2)
 
+    def _model(self, var: str, default: str) -> str:
+        # an empty value (docker compose passes `${VAR:-}` as "") means "not set", not "model named ''"
+        return (self.env.get(var) or "").strip() or default
+
     def ask(self, system: str, user: str) -> str:
-        for _ in range(40):
-            prov, tag, key = self.pick()
+        end = None if self.deadline_s is None else time.monotonic() + self.deadline_s
+        for _ in range(self.max_tries):
+            prov, tag, key = self.pick(end)
+            wait = 120.0 if end is None else max(1.0, min(120.0, end - time.monotonic()))
             try:
                 if prov == "gemini":
-                    m = self.env["GEMINI_MODEL"]
+                    m = self._model("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
                     r = requests.post(
                         f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
                         headers={"x-goog-api-key": key},
                         json={"systemInstruction": {"parts": [{"text": system}]},
                               "contents": [{"role": "user", "parts": [{"text": user}]}],
                               "generationConfig": {"temperature": 0, "responseMimeType": "application/json",
-                                                   "maxOutputTokens": 2500}}, timeout=120)
+                                                   "maxOutputTokens": 2500}}, timeout=wait)
                     if r.status_code == 200:
                         return "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"])
                 elif prov == "openai":
                     r = requests.post(
                         "https://api.openai.com/v1/chat/completions",
                         headers={"Authorization": f"Bearer {key}"},
-                        json={"model": self.env.get("OPENAI_MODEL", "gpt-5.4"), "max_completion_tokens": 8000,
+                        json={"model": self.env.get("OPENAI_MODEL") or "gpt-5.4", "max_completion_tokens": 8000,
                               "response_format": {"type": "json_object"},
                               "messages": [{"role": "system", "content": system},
-                                           {"role": "user", "content": user}]}, timeout=240)
+                                           {"role": "user", "content": user}]},
+                        timeout=wait if end is not None else 240)
                     if r.status_code == 200:
                         return r.json()["choices"][0]["message"]["content"] or ""
                 else:
                     r = requests.post(
                         "https://api.groq.com/openai/v1/chat/completions",
                         headers={"Authorization": f"Bearer {key}"},
-                        json={"model": self.env["GROQ_MODEL_PRIMARY"], "temperature": 0, "max_tokens": 3000,
+                        json={"model": self._model("GROQ_MODEL_PRIMARY", DEFAULT_GROQ_PRIMARY_MODEL),
+                              "temperature": 0, "max_tokens": 3000,
                               "response_format": {"type": "json_object"},
                               "messages": [{"role": "system", "content": system},
-                                           {"role": "user", "content": user}]}, timeout=120)
+                                           {"role": "user", "content": user}]}, timeout=wait)
                     if r.status_code == 200:
                         return r.json()["choices"][0]["message"]["content"] or ""
                 body = r.text.lower()
-                if r.status_code in (401, 403) or (r.status_code == 429 and any(
-                        w in body for w in ("no credits remaining", "insufficient_quota", "tokens per day", "per day ("))):
+                if r.status_code in (404, 413) or (r.status_code == 400 and "json_validate_failed" not in body):
+                    # the request itself is wrong (unknown model, too long, bad body): another key will not help
+                    raise RequestRejected(f"{prov} rejected the request (HTTP {r.status_code})")
+                if r.status_code in (401, 403) or (r.status_code == 429 and any(w in body for w in _DEAD_429)):
                     self.dead.add(tag)  # refused, or out of credit: no point retrying
-                else:  # 429 / 5xx: rest this key a little
+                else:  # 429 / 5xx / invalid JSON from the model: rest this key a little
                     self.cool[tag] = time.time() + (20 if r.status_code == 429 else 5)
             except requests.RequestException:
                 self.cool[tag] = time.time() + 5
+            if end is not None and time.monotonic() >= end:
+                raise TimeoutError(f"{prov} did not answer before the deadline")
         raise RuntimeError("gave up after many tries")
 
 

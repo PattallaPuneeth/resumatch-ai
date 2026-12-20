@@ -345,4 +345,48 @@ describe('Phase 4B: Fact-Grounded STAR Bullet Rewriter Routes', () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it('gives up on a hanging ML call after ML_REQUEST_TIMEOUT_MS and answers 503', async () => {
+    const { env } = await import('../config/env.js');
+    const mutableEnv = env as unknown as { ML_REQUEST_TIMEOUT_MS: number };
+    const originalTimeout = mutableEnv.ML_REQUEST_TIMEOUT_MS;
+    mutableEnv.ML_REQUEST_TIMEOUT_MS = 50;
+
+    const token = await getAuthToken(app, ownerId);
+    mockResumeFindUnique.mockResolvedValueOnce({
+      id: validResumeId,
+      userId: ownerId,
+      status: 'PARSED',
+    } as any);
+    mockParsedResumeFindUnique.mockResolvedValueOnce({
+      resumeId: validResumeId,
+      rawText: sampleRawText,
+    } as any);
+
+    // A fetch that never answers on its own and only ends when the signal aborts.
+    const originalFetch = globalThis.fetch;
+    const hangingFetch = vi.fn((_url: unknown, init?: { signal?: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      }),
+    );
+    globalThis.fetch = hangingFetch as any;
+
+    try {
+      const started = Date.now();
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/rewriter/bullet',
+        headers: { authorization: token },
+        payload: { resumeId: validResumeId, originalBullet: sampleBullet },
+      });
+      expect(res.statusCode).toBe(503);
+      expect(Date.now() - started).toBeLessThan(5000);
+      const init = hangingFetch.mock.calls[0][1] as { signal?: AbortSignal };
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      globalThis.fetch = originalFetch;
+      mutableEnv.ML_REQUEST_TIMEOUT_MS = originalTimeout;
+    }
+  });
 });

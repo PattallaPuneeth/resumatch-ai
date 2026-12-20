@@ -10,6 +10,7 @@ import {
 } from '../queues/dlq.js';
 import { asOpenApiSchema } from '../plugins/swagger.js';
 import { env } from '../config/env.js';
+import { isValidInternalToken } from '../auth/internalToken.js';
 
 const queueParamsSchema = z.object({
   queueName: z.enum(MONITORED_QUEUES as unknown as [string, ...string[]]),
@@ -27,8 +28,7 @@ const retryBodySchema = z.object({
 export const dlqRoutes: FastifyPluginAsync = async (app) => {
   // Combined Authentication & Authorization handler for admin DLQ routes
   const authDLQ = async (request: FastifyRequest, reply: FastifyReply) => {
-    const internalToken = request.headers['x-internal-token'];
-    if (internalToken && internalToken === env.INTERNAL_API_TOKEN) {
+    if (isValidInternalToken(request.headers['x-internal-token'])) {
       return;
     }
     await app.authenticate(request, reply);

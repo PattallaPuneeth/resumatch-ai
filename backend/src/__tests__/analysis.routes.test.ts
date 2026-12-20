@@ -51,6 +51,7 @@ vi.mock('../queues/bullmq.js', async (importOriginal) => {
     ...original,
     analysisQueue: {
       add: vi.fn().mockResolvedValue({ id: 'mock-analysis-job-id' }),
+      getJob: vi.fn().mockResolvedValue(undefined),
     },
     embeddingQueue: {
       add: vi.fn().mockResolvedValue({ id: 'mock-embed-job-id' }),
@@ -73,6 +74,7 @@ vi.mock('../queues/redis.js', () => ({
 
 import { prisma } from '../db/prisma.js';
 import { analysisQueue } from '../queues/bullmq.js';
+import { enqueueReplacingFinished } from '../routes/jobs.js';
 
 const mockJobFindUnique = vi.mocked(prisma.job.findUnique);
 const mockResumeFindUnique = vi.mocked(prisma.resume.findUnique);
@@ -230,6 +232,64 @@ describe('Phase 4A: Structured Analysis Routes', () => {
           jobId: `analysis-${validJobId}-${validResumeId}`,
         }),
       );
+    });
+
+    it('re-runs an analysis whose earlier queue job already finished', async () => {
+      const token = await getAuthToken(app, 'user-A');
+      mockJobFindUnique.mockResolvedValueOnce({ id: validJobId, userId: 'user-A' } as any);
+      mockResumeFindUnique.mockResolvedValueOnce({
+        id: validResumeId,
+        userId: 'user-A',
+        status: 'PARSED',
+      } as any);
+      mockMatchFindUnique.mockResolvedValueOnce({ id: 'match-1' } as any);
+      const remove = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(analysisQueue.getJob).mockResolvedValueOnce({
+        getState: async () => 'completed',
+        remove,
+      } as any);
+      mockAnalysisQueueAdd.mockClear();
+
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/jobs/${validJobId}/analysis`,
+        headers: { authorization: token },
+        payload: { resumeId: validResumeId },
+      });
+
+      expect(res.statusCode).toBe(202);
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(mockAnalysisQueueAdd).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('enqueueReplacingFinished', () => {
+    function fakeQueue(state: string | null) {
+      const remove = vi.fn().mockResolvedValue(undefined);
+      const add = vi.fn().mockResolvedValue({ id: 'x' });
+      const getJob = vi.fn().mockResolvedValue(state === null ? undefined : { getState: async () => state, remove });
+      return { queue: { getJob, add }, remove, add };
+    }
+
+    it('adds when nothing is kept under the id', async () => {
+      const { queue, add, remove } = fakeQueue(null);
+      await expect(enqueueReplacingFinished(queue, 'n', { a: 1 }, 'id-1')).resolves.toBe(true);
+      expect(remove).not.toHaveBeenCalled();
+      expect(add).toHaveBeenCalledWith('n', { a: 1 }, { jobId: 'id-1' });
+    });
+
+    it.each(['completed', 'failed'])('removes a %s job, then adds', async (state) => {
+      const { queue, add, remove } = fakeQueue(state);
+      await expect(enqueueReplacingFinished(queue, 'n', {}, 'id-1')).resolves.toBe(true);
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['waiting', 'active', 'delayed'])('leaves a %s job alone and reports it', async (state) => {
+      const { queue, add, remove } = fakeQueue(state);
+      await expect(enqueueReplacingFinished(queue, 'n', {}, 'id-1')).resolves.toBe(false);
+      expect(remove).not.toHaveBeenCalled();
+      expect(add).not.toHaveBeenCalled();
     });
   });
 
