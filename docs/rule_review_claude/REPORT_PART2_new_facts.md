@@ -15,7 +15,7 @@ Facts are in `new_facts/new_facts_260.json` (structured values only). Single run
 | RA lenient | No Fit -> Potential Fit if working now (currently_employed) in an adjacent active technical role AND a missing core item has a close skill (owner's Engagement-Duration "Option 2") | 4 | 0 | 3 | +1 |
 | RC strict | Potential -> No Fit if 3+ required items and 60%+ of them missing | 2 (3 without the 3-item minimum) | 0 | 3 | +1 |
 
-Results (x of 260, strict / lenient): part 1 code 229 / 208 -> with new facts **231 / 211**. Sealed 60: 51 / 51 -> 51 / 52. Tuning set (200): 178 / 157 -> 179 / 159 (see rescoring).
+Results (x of 260, strict / lenient): part 1 code 229 / 208 -> with new facts **231 / 211**. Sealed 60: 51 / 51 -> 51 / 52. Tuning set (200): 178 / 157 -> 180 / 159.
 Same caution as before: found on these pairs; the hidden test must confirm. The new facts came from a different prompt than the live one, so the live prompt must be re-run (not done: no free-tier AI calls allowed).
 
 ## Rejected
