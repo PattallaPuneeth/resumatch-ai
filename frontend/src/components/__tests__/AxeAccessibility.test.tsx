@@ -11,6 +11,7 @@ import LoginPage from '../../app/login/page';
 import SignupPage from '../../app/signup/page';
 import DashboardPage from '../../app/dashboard/page';
 import AccountPage from '../../app/account/page';
+import RulesPage from '../../app/rules/page';
 import { BulletEditor } from '../BulletEditor';
 import { MatchHistoryList } from '../MatchHistoryList';
 import { ModeAResults } from '../ModeAResults';
@@ -104,6 +105,12 @@ describe('Automated Axe Accessibility Suite (Part 3.1 - All Main Screens)', () =
 
   it('passes axe audit on Home / Landing page', async () => {
     const { container } = renderWithClient(<HomePage />);
+    const violations = await runAxe(container);
+    expect(violations).toEqual([]);
+  });
+
+  it('passes axe audit on Rules page', async () => {
+    const { container } = renderWithClient(<RulesPage />);
     const violations = await runAxe(container);
     expect(violations).toEqual([]);
   });

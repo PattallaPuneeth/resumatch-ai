@@ -30,6 +30,17 @@ const BAND_DESCRIPTIONS: Record<string, string> = {
   'No Fit': 'Your resume is missing much of what this job asks for.',
 };
 
+/** With two readings on screen, the older score is kept only as a folded-away reference so the page has one verdict. */
+function OldScoreWrap({ fold, children }: { fold: boolean; children: React.ReactNode }) {
+  if (!fold) return <>{children}</>;
+  return (
+    <details data-testid="older-score" className="text-xs text-slate-600 shrink-0">
+      <summary className="cursor-pointer font-semibold">Older score (reference only, can differ from the readings)</summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}
+
 export function ModeBResults({ analysis, matchResult, className = '' }: ModeBResultsProps) {
   const result = analysis.result || {};
   const item1Result = matchResult?.item1Result ?? null;
@@ -47,6 +58,8 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
           : matchScore >= 40
             ? 'medium'
             : 'weak');
+
+  const twoMode = item1Result?.twoMode ?? null;
 
   // Map verdict band for display badge
   const verdictConfig = {
@@ -90,8 +103,12 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
               Overall Job Description Match
             </h3>
           </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">{verdictConfig.description}</p>
-          {item1Result && (
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            {twoMode
+              ? 'Two readings of the same facts are shown below. Read the rules and pick the one that fits this job.'
+              : verdictConfig.description}
+          </p>
+          {item1Result && !twoMode && (
             <p data-testid="item1-confidence" className="text-xs text-amber-800">
               Item 1 confidence: {item1Result.confidence}
               {item1Result.score_range && (
@@ -99,7 +116,7 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
               )}
             </p>
           )}
-          {item1Result?.tier === 'Tentative' && (
+          {item1Result?.tier === 'Tentative' && !twoMode && (
             <p data-testid="item1-tentative" className="text-xs text-amber-800">
               Tentative result
               {item1Result.band_range
@@ -112,24 +129,25 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
                 : ''}
             </p>
           )}
-          {item1Result?.twoMode && (
+          {twoMode && (
             <p data-testid="header-two-modes" className="text-xs font-semibold text-slate-800">
-              Strict reader: {item1Result.twoMode.strict} · Non-strict reader: {item1Result.twoMode.non_strict}.{' '}
+              Strict reader: {twoMode.strict} · Non-strict reader: {twoMode.non_strict}.{' '}
               <a href="/rules" className="text-primary underline">Read the rules</a> and choose the reading that fits you.
             </p>
           )}
-          {item1Result?.role_fit?.note && (
+          {item1Result?.role_fit?.note && !twoMode && (
             <p data-testid="item1-role-fit" className="text-xs text-slate-700">
               {item1Result.role_fit.note}
             </p>
           )}
-          {item1Result?.signals && item1Result.signals.must_haves_missing.length > 0 && (
+          {item1Result?.signals && !twoMode && item1Result.signals.must_haves_missing.length > 0 && (
             <p data-testid="item1-must-haves" className="text-xs text-slate-700">
               Required items not evidenced on the resume: {item1Result.signals.must_haves_missing.join('; ')}
             </p>
           )}
         </div>
 
+        <OldScoreWrap fold={Boolean(twoMode)}>
         <div className="flex items-center gap-6 shrink-0">
           {typeof matchScore === 'number' ? (
             <ScoreGauge
@@ -169,9 +187,25 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
             </span>
           </div>
         </div>
+        </OldScoreWrap>
       </section>
 
-      {item1Result?.twoMode && <TwoModePanel twoMode={item1Result.twoMode} />}
+      {isNewMatch && !twoMode && (
+        <div
+          data-testid="readings-unavailable"
+          role="status"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          <p className="font-semibold">The strict and non-strict readings are not available for this match.</p>
+          <p className="mt-1 text-xs">
+            The AI step did not finish (for example the service is busy or has no quota). The score above is the
+            older score only and can be less reliable. Try the match again in a few minutes.{' '}
+            <a href="/rules" className="font-semibold underline">Read the rules</a> to see what the two readings are.
+          </p>
+        </div>
+      )}
+
+      {twoMode && <TwoModePanel twoMode={twoMode} />}
 
       {/* 2. "How to read this" Helper Card */}
       <aside

@@ -42,7 +42,7 @@ export default function RulesPage() {
         <ul className="list-disc pl-5 text-sm space-y-1 text-slate-800">
           <li>A skill only counts when your resume shows it in real work. A word in a skills list is &ldquo;only listed&rdquo; and does not count as shown.</li>
           <li>A close skill (for example one cloud instead of another) does not count.</li>
-          <li><strong>No Fit</strong> if: the kind of work is different; the years are far below the ask; two or more core skills are missing (when half the core is missing, or one of the first three is); the main core skill is missing; one core skill is missing and another is only listed; the last matching job ended more than 5 years ago; or your resume says you do not meet a visa, licence or clearance rule.</li>
+          <li><strong>No Fit</strong> if: the kind of work is different; the years are far below the ask; two or more core skills are missing (when half the core is missing, or one of the first three is); the main core skill is missing; one core skill is missing and the job&rsquo;s first (main) requirement is only listed; one core skill is missing and your resume has a quality problem (for example template text left in); the last matching job ended more than 5 years ago; or your resume says you do not meet a visa, licence or clearance rule.</li>
           <li><strong>Good Fit</strong> only if every core skill is shown, no non-core skill is missing, and there is no quality problem in the resume.</li>
           <li>Anything in between is <strong>Potential Fit</strong>.</li>
         </ul>
@@ -64,7 +64,7 @@ export default function RulesPage() {
         <ul className="list-disc pl-5 text-sm space-y-1 text-slate-800">
           <li>An AI reads the job and your resume and lists the facts with a short quote for each skill.</li>
           <li>Our code checks every quote against your resume. A quote that cannot be found is marked &ldquo;could not confirm&rdquo; and never counts as proof.</li>
-          <li>Years of work are counted by our code from your dates, so the AI cannot show more years than your resume has.</li>
+          <li>Our code reads the dates in your resume and merges overlapping jobs. The AI may decide which jobs match the job, but it cannot claim more years, or a later end date, than your dates allow.</li>
           <li>Fixed rules (above) turn the facts into the two bands. The same facts always give the same bands.</li>
           <li>We assume location, visa, clearance and licence rules are met unless your resume says otherwise. We cannot check them.</li>
           <li>This is not a promise of an interview or a job.</li>

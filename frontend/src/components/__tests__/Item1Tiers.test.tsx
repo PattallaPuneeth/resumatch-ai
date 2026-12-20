@@ -85,3 +85,39 @@ describe('Item 1 result tiers', () => {
     expect(screen.queryByTestId('item1-tentative')).toBeNull();
   });
 });
+
+const twoModeFixture = {
+  source: 'two_mode',
+  strict: 'No Fit',
+  non_strict: 'Potential Fit',
+  why: [],
+  confidence: 'high',
+  unverified_quotes: 0,
+  runs_used: 1,
+  eligibility_note: 'assumed met',
+  requirements: [],
+  fit: { core_total: 0, core_shown: 0, core_only_listed: 0, other_total: 0, other_shown: 0, could_not_confirm: 0 },
+  explanation: null,
+};
+
+describe('one verdict: two readings or a clear notice', () => {
+  it('says the readings are unavailable when the AI step gave none, and keeps the older score', () => {
+    render(<ModeBResults analysis={analysis} matchResult={match({})} />);
+    expect(screen.getByTestId('readings-unavailable').textContent).toContain('not available');
+    expect(screen.getByTestId('mode-b-match-score').textContent).toContain('55');
+    expect(screen.queryByTestId('older-score')).toBeNull();
+  });
+
+  it('puts the older score in a folded reference when both readings are shown', () => {
+    render(<ModeBResults analysis={analysis} matchResult={match({ twoMode: twoModeFixture })} />);
+    expect(screen.queryByTestId('readings-unavailable')).toBeNull();
+    expect(screen.getByTestId('band-strict').textContent).toContain('No Fit');
+    expect(screen.getByTestId('band-lenient').textContent).toContain('Potential Fit');
+    expect(screen.getByTestId('header-two-modes').textContent).toContain('Strict reader: No Fit');
+    const older = screen.getByTestId('older-score');
+    expect(older.tagName).toBe('DETAILS');
+    expect(older.hasAttribute('open')).toBe(false);
+    expect(screen.queryByTestId('item1-confidence')).toBeNull();
+    expect(screen.queryByTestId('item1-tentative')).toBeNull();
+  });
+});
