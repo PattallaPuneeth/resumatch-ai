@@ -23,4 +23,10 @@ describe('Rules page', () => {
     render(<RulesPage />);
     expect(screen.getByTestId('rules-page').textContent).toContain('cannot claim more years');
   });
+
+  it('stays an outline: no cut-offs, weights or model names', () => {
+    render(<RulesPage />);
+    const text = screen.getByTestId('rules-page').textContent ?? '';
+    expect(text).not.toMatch(/\d+\s*%|\d+ years|half (as much|the core)|two or more core|BM25|MiniLM|embedding|cross-encoder/i);
+  });
 });

@@ -1,22 +1,13 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { AnalysisResult, MatchResult } from '@/lib/apiClient';
 import { MatchVisualizer } from '@/components/MatchVisualizer';
 import { TwoModePanel } from '@/components/TwoModePanel';
-import { ScoreGauge } from '@/components/ui/ScoreGauge';
-import {
-  Award,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
-  TrendingUp,
-  HelpCircle,
-  Sparkles,
-  Info,
-  ShieldCheck,
-  Target,
-} from 'lucide-react';
+import { Notice } from '@/components/ui/Notice';
+import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Check, Plus } from 'lucide-react';
 
 interface ModeBResultsProps {
   analysis: AnalysisResult;
@@ -32,11 +23,14 @@ const BAND_DESCRIPTIONS: Record<string, string> = {
 
 /** With two readings on screen, the older score is kept only as a folded-away reference so the page has one verdict. */
 function OldScoreWrap({ fold, children }: { fold: boolean; children: React.ReactNode }) {
-  if (!fold) return <>{children}</>;
+  if (!fold) return <div className="panel panel-pad">{children}</div>;
   return (
-    <details data-testid="older-score" className="text-xs text-slate-600 shrink-0">
-      <summary className="cursor-pointer font-semibold">Older score (reference only, can differ from the readings)</summary>
-      <div className="mt-2">{children}</div>
+    <details data-testid="older-score" className="disclosure panel panel-pad">
+      <summary className="focus-ring font-bold">
+        Older score (reference only, can differ from the readings)
+        <Plus className="disclosure-icon h-5 w-5" aria-hidden="true" />
+      </summary>
+      <div className="mt-4">{children}</div>
     </details>
   );
 }
@@ -61,63 +55,68 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
 
   const twoMode = item1Result?.twoMode ?? null;
 
-  // Map verdict band for display badge
   const verdictConfig = {
     strong: {
       label: 'Strong Match',
-      color: 'text-emerald-800 bg-emerald-50 border-emerald-200',
-      description: 'Your profile exhibits substantial skill and contextual overlap with this role.',
+      description: 'Your resume and this job overlap on most of the skills and experience that matter.',
     },
     medium: {
       label: 'Moderate Match',
-      color: 'text-teal-800 bg-teal-50 border-teal-200',
-      description: 'You meet core requirements but have noticeable gaps in secondary qualifications.',
+      description: 'You meet core requirements but have noticeable gaps in the secondary ones.',
     },
     weak: {
       label: 'Low Match / Gap',
-      color: 'text-amber-800 bg-amber-50 border-amber-200',
-      description: 'Consider addressing the missing keywords and critical experience gaps below.',
+      description: 'Look at the missing keywords and experience gaps below first.',
     },
   }[verdictBand as 'strong' | 'medium' | 'weak'] || {
     label: verdictBand || (item1Result?.verdict_withheld ? 'Verdict withheld' : 'No score available'),
-    color: 'text-slate-800 bg-slate-50 border-slate-200',
     description:
       item1Result?.withheld_reason ||
       (typeof matchScore === 'number'
-        ? BAND_DESCRIPTIONS[String(verdictBand)] ||
-          'See the score, the skills you match and the gaps below.'
-        : 'No Item 1 assessment is available for this match.'),
+        ? BAND_DESCRIPTIONS[String(verdictBand)] || 'See the score, the skills you match and the gaps below.'
+        : 'This match has no score.'),
   };
 
-  return (
-    <div data-testid="mode-b-results" className={`space-y-6 ${className}`}>
-      {/* 1. Score Summary Banner */}
-      <section
-        aria-labelledby="mode-b-overview-heading"
-        className="bg-white rounded-lg border border-border p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6"
-      >
-        <div className="space-y-1.5 max-w-xl">
-          <div className="flex items-center gap-2">
-            <Target className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h3 id="mode-b-overview-heading" className="font-bold text-lg text-foreground">
-              Overall Job Description Match
-            </h3>
+  const score = (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-8">
+      {typeof matchScore === 'number' ? (
+        <div className="w-full shrink-0 sm:w-56">
+          <div className="flex items-baseline gap-3">
+            <div data-testid="mode-b-match-score" className="font-display text-5xl">
+              {matchScore}%
+            </div>
+            <span data-testid="mode-b-verdict-band" className="font-bold">
+              {verdictConfig.label}
+            </span>
           </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {twoMode
-              ? 'Two readings of the same facts are shown below. Read the rules and pick the one that fits this job.'
-              : verdictConfig.description}
+          <ProgressBar value={matchScore} label={twoMode ? 'Older score' : 'Match score'} hideLabel className="mt-3" />
+        </div>
+      ) : (
+        <div className="shrink-0">
+          <p data-testid="mode-b-match-score" className="text-2xl font-extrabold tracking-tight">
+            Not scored
           </p>
-          {item1Result && !twoMode && (
-            <p data-testid="item1-confidence" className="text-xs text-amber-800">
-              Item 1 confidence: {item1Result.confidence}
+          <p data-testid="item1-no-score" className="text-sm text-muted-foreground">
+            No match score.{' '}
+            <span data-testid="mode-b-verdict-band">{verdictConfig.label}</span>
+          </p>
+        </div>
+      )}
+      {!twoMode && (
+        <div className="space-y-2 leading-relaxed">
+          <p>{verdictConfig.description}</p>
+          {item1Result && (
+            <p data-testid="item1-confidence" className="text-sm text-muted-foreground">
+              Confidence: {item1Result.confidence}
               {item1Result.score_range && (
-                <> · Conditional range {item1Result.score_range[0]}–{item1Result.score_range[1]}</>
+                <>
+                  . Likely range {item1Result.score_range[0]}–{item1Result.score_range[1]}
+                </>
               )}
             </p>
           )}
-          {item1Result?.tier === 'Tentative' && !twoMode && (
-            <p data-testid="item1-tentative" className="text-xs text-amber-800">
+          {item1Result?.tier === 'Tentative' && (
+            <p data-testid="item1-tentative" className="text-sm font-medium text-highlight-foreground">
               Tentative result
               {item1Result.band_range
                 ? item1Result.band_range[0] === item1Result.band_range[1]
@@ -129,121 +128,70 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
                 : ''}
             </p>
           )}
-          {twoMode && (
-            <p data-testid="header-two-modes" className="text-xs font-semibold text-slate-800">
-              Strict reader: {twoMode.strict} · Non-strict reader: {twoMode.non_strict}.{' '}
-              <a href="/rules" className="text-primary underline">Read the rules</a> and choose the reading that fits you.
-            </p>
-          )}
-          {item1Result?.role_fit?.note && !twoMode && (
-            <p data-testid="item1-role-fit" className="text-xs text-slate-700">
+          {item1Result?.role_fit?.note && (
+            <p data-testid="item1-role-fit" className="text-sm">
               {item1Result.role_fit.note}
             </p>
           )}
-          {item1Result?.signals && !twoMode && item1Result.signals.must_haves_missing.length > 0 && (
-            <p data-testid="item1-must-haves" className="text-xs text-slate-700">
+          {item1Result?.signals && item1Result.signals.must_haves_missing.length > 0 && (
+            <p data-testid="item1-must-haves" className="text-sm">
               Required items not evidenced on the resume: {item1Result.signals.must_haves_missing.join('; ')}
             </p>
           )}
         </div>
+      )}
+    </div>
+  );
 
-        <OldScoreWrap fold={Boolean(twoMode)}>
-        <div className="flex items-center gap-6 shrink-0">
-          {typeof matchScore === 'number' ? (
-            <ScoreGauge
-              score={matchScore}
-              maxScore={100}
-              label="Item 1 score"
-              statusBand={verdictConfig.label}
-              size="sm"
-            />
-          ) : (
-            <div data-testid="item1-no-score" className="max-w-40 text-center text-sm text-slate-600">
-              No Item 1 score
-              <span className="block text-xs">{verdictConfig.label}</span>
-            </div>
+  return (
+    <div data-testid="mode-b-results" className={`space-y-5 ${className}`}>
+      <section aria-labelledby="mode-b-overview-heading" id="result-overview" className="jump-target space-y-5">
+        <div className="px-1">
+          <h2 id="mode-b-overview-heading" className="font-display text-2xl sm:text-3xl">
+            Your match with this job
+          </h2>
+          {twoMode && (
+            <>
+              <p className="mt-2 text-muted-foreground">
+                Two readings of the same facts. Pick the one that fits this job.
+              </p>
+              <p data-testid="header-two-modes" className="sr-only">
+                Strict reader: {twoMode.strict} · Non-strict reader: {twoMode.non_strict}.
+              </p>
+            </>
           )}
-
-          {/* Overall Match Score (Text representation for tests & accessibility) */}
-          <div className="hidden sm:block text-right border-l border-border pl-4">
-            <span className="text-[11px] font-semibold text-muted-foreground block">
-                Item 1 Score
-            </span>
-            <div
-              data-testid="mode-b-match-score"
-              className="text-3xl font-extrabold font-mono text-primary"
-            >
-              {typeof matchScore === 'number' ? (
-                <>{matchScore}<span className="text-sm font-normal text-muted-foreground ml-0.5">%</span></>
-              ) : (
-                <span className="text-base font-semibold">Not scored</span>
-              )}
-            </div>
-            <span
-              data-testid="mode-b-verdict-band"
-              className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded border mt-0.5 ${verdictConfig.color}`}
-            >
-              {verdictConfig.label}
-            </span>
-          </div>
         </div>
-        </OldScoreWrap>
+
+        {isNewMatch && !twoMode && (
+          <Notice
+            tone="warn"
+            data-testid="readings-unavailable"
+            role="status"
+            title="The strict and non-strict readings are not available for this match."
+          >
+            The AI step did not finish (for example the service is busy or has no quota). The score below is the older
+            score only and can be less reliable. Try the match again in a few minutes.{' '}
+            <Link href="/rules" className="text-link focus-ring">
+              Read the guidelines
+            </Link>{' '}
+            to see what the two readings are.
+          </Notice>
+        )}
+
+        {twoMode && <TwoModePanel twoMode={twoMode} />}
+        {!twoMode && <OldScoreWrap fold={false}>{score}</OldScoreWrap>}
       </section>
 
-      {isNewMatch && !twoMode && (
-        <div
-          data-testid="readings-unavailable"
-          role="status"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
-        >
-          <p className="font-semibold">The strict and non-strict readings are not available for this match.</p>
-          <p className="mt-1 text-xs">
-            The AI step did not finish (for example the service is busy or has no quota). The score above is the
-            older score only and can be less reliable. Try the match again in a few minutes.{' '}
-            <a href="/rules" className="font-semibold underline">Read the rules</a> to see what the two readings are.
-          </p>
-        </div>
-      )}
-
-      {twoMode && <TwoModePanel twoMode={twoMode} />}
-
-      {/* 2. "How to read this" Helper Card */}
-      <aside
-        data-testid="how-to-read-helper"
-        aria-label="Score interpretation guide"
-        className="p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 space-y-2"
-      >
-        <div className="flex items-center gap-1.5 font-bold text-foreground">
-          <HelpCircle className="h-4 w-4 text-primary" aria-hidden="true" />
-          <span>How to read your match analysis:</span>
-        </div>
-        <p className="leading-relaxed">
-          Item 1 is the Resume + Job Description comparison score. Search and retrieval diagnostics below are
-          separate and do not change that score. A low-confidence result may show a score while withholding its
-          verdict; unresolved gates and date uncertainty are shown as a range.
-        </p>
-      </aside>
-
-      {/* 3. Match Visualizer Breakdown */}
       <MatchVisualizer matchResult={matchResult} />
 
-      {item1Result?.limitations && item1Result.limitations.length > 0 && (
-        <aside data-testid="item1-limitations" className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-          <h4 className="text-sm font-semibold text-amber-900">Item 1 limitations</h4>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-amber-900">
-            {item1Result.limitations.map((limitation, index) => <li key={index}>{limitation}</li>)}
-          </ul>
-          <p className="mt-2 text-xs text-slate-700">{item1Result.guidance}</p>
-        </aside>
-      )}
-
       {item1Result?.gaps && item1Result.gaps.length > 0 && (
-        <section data-testid="item1-gaps" className="rounded-lg border border-slate-200 bg-white p-4">
-          <h4 className="text-sm font-semibold text-foreground">What would raise this score</h4>
-          <ul className="mt-2 space-y-1.5 text-xs text-slate-700">
+        <section data-testid="item1-gaps" className="panel panel-pad">
+          <h3 className="panel-title">What would raise {twoMode ? 'the older' : 'this'} score</h3>
+          <ul className="mt-2 divide-y divide-border">
             {item1Result.gaps.map((gap, index) => (
-              <li key={index}>
-                <span className="font-medium">{gap.requirement}</span> (about +{gap.points_if_closed} points): {gap.tip}
+              <li key={index} className="py-3 leading-relaxed last:pb-0">
+                <span className="font-bold">{gap.requirement}</span>{' '}
+                <span className="text-sm text-muted-foreground">(about +{gap.points_if_closed} points)</span>: {gap.tip}
               </li>
             ))}
           </ul>
@@ -251,158 +199,153 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
       )}
 
       {item1Result?.confirm && item1Result.confirm.length > 0 && (
-        <section data-testid="item1-confirm" className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-          <h4 className="text-sm font-semibold text-foreground">Please confirm</h4>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-700">
+        <section data-testid="item1-confirm" className="panel panel-pad">
+          <h3 className="panel-title">Please confirm</h3>
+          <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed">
             {item1Result.confirm.map((item, index) => (
-              <li key={index}>{item.requirement}: {item.reason}</li>
+              <li key={index}>
+                {item.requirement}: {item.reason}
+              </li>
             ))}
           </ul>
         </section>
       )}
 
-      {/* 4. LLM Status or Executive Summary */}
       {analysis.llmStatus === 'UNAVAILABLE' ? (
-        <aside
+        <Notice
           data-testid="llm-unavailable-notice"
-          aria-label="AI explanation service status"
-          className="p-4 bg-slate-50 border border-slate-200 rounded-lg flex items-start gap-3 text-xs text-slate-700"
+          title="AI explanation unavailable, showing deterministic results"
         >
-          <Info className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <h4 className="font-semibold text-foreground">
-              AI explanation unavailable, showing deterministic results
-            </h4>
-            <p className="mt-0.5 text-muted-foreground">
-              The Item 1 comparison result is shown separately. The supplemental AI summary is not available
-              right now.
-            </p>
-          </div>
-        </aside>
+          The comparison above is complete. Only the extra written summary is missing right now.
+        </Notice>
       ) : (
         result.summary && (
-          <section
-            aria-labelledby="summary-heading"
-            data-testid="mode-b-summary-card"
-            className="bg-white rounded-lg border border-border p-5 space-y-2 shadow-sm"
-          >
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h3 id="summary-heading" className="font-bold text-sm text-foreground">
-                Supplemental AI summary (not Item 1)
-              </h3>
-            </div>
-            <p className="text-xs text-slate-700 leading-relaxed">{result.summary}</p>
+          <section aria-labelledby="summary-heading" data-testid="mode-b-summary-card" className="panel panel-pad">
+            <h3 id="summary-heading" className="panel-title">
+              AI summary
+            </h3>
+            <p className="mt-2 max-w-[70ch] leading-relaxed">{result.summary}</p>
+            <p className="mt-2 text-sm text-muted-foreground">Extra reading only. It does not change the result above.</p>
           </section>
         )
       )}
 
-      {/* 5. Strengths with Verified Evidence Quotes */}
-      {result.strengths && result.strengths.length > 0 && (
-        <section
-          aria-labelledby="strengths-heading"
-          data-testid="strengths-section"
-          className="bg-white rounded-lg border border-border p-5 space-y-4 shadow-sm"
-        >
-          <div className="flex items-center gap-2 border-b border-border pb-3">
-            <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-            <h3 id="strengths-heading" className="font-bold text-sm text-foreground">
-              Supplemental strengths (not Item 1) ({result.strengths.length})
-            </h3>
-          </div>
-
-          <div className="space-y-3">
-            {result.strengths.map((str, idx) => {
-              const claim = typeof str === 'string' ? str : str.claim;
-              const evidence = typeof str === 'string' ? null : str.evidence;
-
-              return (
-                <div
-                  key={`strength-${idx}`}
-                  data-testid={`strength-item-${idx}`}
-                  className="p-3.5 rounded-md bg-emerald-50/40 border border-emerald-100 space-y-1.5 text-xs"
-                >
-                  <p className="font-semibold text-slate-900 flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>{claim}</span>
-                  </p>
-                  {evidence && (
-                    <blockquote className="pl-6 text-[11px] font-mono text-slate-600 italic">
-                      &ldquo;{evidence}&rdquo;
-                    </blockquote>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* 6. Gaps & Prioritized Fixes with Evidence Quotes */}
       {((result.gaps && result.gaps.length > 0) ||
         (result.prioritized_improvements && result.prioritized_improvements.length > 0)) && (
         <section
           aria-labelledby="improvements-heading"
           data-testid="improvements-section"
-          className="bg-white rounded-lg border border-border p-5 space-y-4 shadow-sm"
+          id="result-fixes"
+          className="jump-target panel panel-pad"
         >
-          <div className="flex items-center gap-2 border-b border-border pb-3">
-            <TrendingUp className="h-4 w-4 text-amber-600" aria-hidden="true" />
-            <h3 id="improvements-heading" className="font-bold text-sm text-foreground">
-              Supplemental gaps and improvements (not Item 1)
-            </h3>
-          </div>
+          <h3 id="improvements-heading" className="panel-title">
+            What to fix first
+          </h3>
+          {result.prioritized_improvements && result.prioritized_improvements.length > 0 && (
+            <div className="mt-2 divide-y divide-border">
+              {result.prioritized_improvements.map((imp, idx) => {
+                const action = typeof imp === 'string' ? imp : imp.action;
+                const priority = typeof imp === 'string' ? idx + 1 : imp.priority;
+                const evidence = typeof imp === 'string' ? null : imp.evidence;
+                const reason = typeof imp === 'string' ? null : imp.reason;
+                return (
+                  <div
+                    key={`imp-${idx}`}
+                    data-testid={`improvement-item-${idx}`}
+                    className="grid grid-cols-[2.5rem_1fr] py-4 leading-relaxed [overflow-wrap:anywhere]"
+                  >
+                    <span className="text-xl font-extrabold text-primary">#{priority}</span>
+                    <div className="space-y-1">
+                      <p className="font-bold">{action}</p>
+                      {reason && <p className="text-sm text-muted-foreground">Why: {reason}</p>}
+                      {evidence && <Quote label="Evidence: " text={evidence} />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {result.gaps && result.gaps.length > 0 && (
+            <div className="border-t border-border pt-4">
+              <h4 className="font-bold">Detailed experience gaps</h4>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 leading-relaxed">
+                {result.gaps.map((gap, gIdx) => (
+                  <li key={gIdx} data-testid={`gap-item-${gIdx}`}>
+                    {typeof gap === 'string' ? gap : gap.gap}
+                    {typeof gap !== 'string' && gap.recommendation && (
+                      <span className="text-muted-foreground"> ({gap.recommendation})</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
-          <div className="space-y-3">
-            {result.prioritized_improvements?.map((imp, idx) => {
-              const action = typeof imp === 'string' ? imp : imp.action;
-              const priority = typeof imp === 'string' ? idx + 1 : imp.priority;
-              const evidence = typeof imp === 'string' ? null : imp.evidence;
-              const reason = typeof imp === 'string' ? null : imp.reason;
-
+      {result.strengths && result.strengths.length > 0 && (
+        <section aria-labelledby="strengths-heading" data-testid="strengths-section" className="panel panel-pad">
+          <h3 id="strengths-heading" className="panel-title">
+            Strengths to keep ({result.strengths.length})
+          </h3>
+          <div className="mt-2 divide-y divide-border">
+            {result.strengths.map((str, idx) => {
+              const claim = typeof str === 'string' ? str : str.claim;
+              const evidence = typeof str === 'string' ? null : str.evidence;
               return (
                 <div
-                  key={`imp-${idx}`}
-                  data-testid={`improvement-item-${idx}`}
-                  className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-1.5 text-xs"
+                  key={`strength-${idx}`}
+                  data-testid={`strength-item-${idx}`}
+                  className="flex gap-3 py-4 leading-relaxed [overflow-wrap:anywhere] last:pb-0"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-foreground flex items-center gap-2">
-                      <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-bold">
-                        #{priority}
-                      </span>
-                      <span>{action}</span>
-                    </span>
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-agree">
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-bold">{claim}</p>
+                    {evidence && <Quote text={evidence} />}
                   </div>
-                  {reason && <p className="pl-7 text-[11px] text-slate-600">Why: {reason}</p>}
-                  {evidence && (
-                    <blockquote className="pl-7 text-[11px] font-mono text-slate-600 italic">
-                      Evidence: &ldquo;{evidence}&rdquo;
-                    </blockquote>
-                  )}
                 </div>
               );
             })}
-
-            {/* Direct gaps list if separate */}
-            {result.gaps && result.gaps.length > 0 && (
-              <div className="pt-2 space-y-2 border-t border-slate-200">
-                <h4 className="text-xs font-semibold text-slate-700">Detailed Experience Gaps:</h4>
-                <ul className="list-disc list-inside text-xs text-slate-600 space-y-1">
-                  {result.gaps.map((gap, gIdx) => (
-                    <li key={gIdx} data-testid={`gap-item-${gIdx}`}>
-                      {typeof gap === 'string' ? gap : gap.gap}
-                      {typeof gap !== 'string' && gap.recommendation && (
-                        <span className="text-slate-500"> ({gap.recommendation})</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </div>
         </section>
       )}
+
+      {twoMode && <OldScoreWrap fold>{score}</OldScoreWrap>}
+
+      <details data-testid="how-to-read-helper" className="disclosure panel panel-pad">
+        <summary className="focus-ring font-bold">
+          How to read these results
+          <Plus className="disclosure-icon h-5 w-5" aria-hidden="true" />
+        </summary>
+        <div className="mt-3 max-w-[70ch] space-y-3 leading-relaxed text-muted-foreground">
+          <p>
+            The readings and the score compare your resume with the job description. The search details (keywords,
+            meaning, passages) show how we found the matching parts and do not change that result. When we are not sure,
+            the score is shown as a range or the verdict is held back.
+          </p>
+          {item1Result?.limitations && item1Result.limitations.length > 0 && (
+            <div data-testid="item1-limitations">
+              <h4 className="font-bold text-foreground">Limits of the {twoMode ? 'older ' : ''}score</h4>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5">
+                {item1Result.limitations.map((limitation, index) => (
+                  <li key={index}>{limitation}</li>
+                ))}
+              </ul>
+              <p className="mt-2">{item1Result.guidance}</p>
+            </div>
+          )}
+        </div>
+      </details>
     </div>
+  );
+}
+
+function Quote({ text, label = '' }: { text: string; label?: string }) {
+  return (
+    <blockquote className="text-sm text-muted-foreground">
+      {label}&ldquo;{text}&rdquo;
+    </blockquote>
   );
 }

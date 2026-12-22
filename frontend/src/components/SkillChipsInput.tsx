@@ -59,21 +59,18 @@ export function SkillChipsInput({
     setDraft('');
   };
 
-  const chipClass =
-    tone === 'required'
-      ? 'bg-blue-50 border-blue-200 text-blue-900'
-      : 'bg-slate-50 border-slate-200 text-slate-700';
-
   return (
-    <div className="space-y-1" data-testid={`${id}-chips`}>
-      <label htmlFor={id} className="block text-xs font-semibold text-slate-700">
+    <div data-testid={`${id}-chips`}>
+      <label htmlFor={id} className="field-label">
         {label}
       </label>
-      <div className="flex flex-wrap gap-1.5 p-2 border border-slate-300 rounded-md min-h-[2.5rem] focus-within:ring-2 focus-within:ring-primary">
+      <div className="field field-shell flex flex-wrap items-center gap-1 !p-0.5">
         {skills.map((skill) => (
           <span
             key={skill.toLowerCase()}
-            className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded border ${chipClass}`}
+            className={`inline-flex max-w-full items-center rounded-md pl-2.5 text-sm font-medium [overflow-wrap:anywhere] ${
+              tone === 'required' ? 'bg-accent text-accent-foreground' : 'bg-secondary'
+            }`}
           >
             {skill}
             {onMove && (
@@ -82,18 +79,18 @@ export function SkillChipsInput({
                 onClick={() => onMove(skill)}
                 aria-label={`${moveLabel}: ${skill}`}
                 title={moveLabel}
-                className="hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded"
+                className="focus-ring ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-md hover:bg-black/10 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
               >
-                <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
+                <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
             <button
               type="button"
               onClick={() => onChange(skills.filter((s) => s !== skill))}
               aria-label={`Remove ${skill}`}
-              className="hover:text-red-600 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded"
+              className="focus-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-md hover:bg-black/10 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
             >
-              <X className="h-3 w-3" aria-hidden="true" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </span>
         ))}
@@ -104,6 +101,9 @@ export function SkillChipsInput({
           maxLength={MAX_SKILL_LENGTH * 4}
           disabled={skills.length >= MAX_SKILLS}
           placeholder={skills.length === 0 ? placeholder : ''}
+          autoCapitalize="none"
+          autoCorrect="off"
+          enterKeyHint="done"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ',') {
@@ -114,7 +114,7 @@ export function SkillChipsInput({
             }
           }}
           onBlur={commit}
-          className="flex-1 min-w-[8rem] text-xs bg-transparent focus-visible:outline-none"
+          className="min-h-[2.75rem] min-w-[8rem] flex-1 bg-transparent px-2 placeholder:text-muted-foreground focus:outline-none"
         />
       </div>
     </div>

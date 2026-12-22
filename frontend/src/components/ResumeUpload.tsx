@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { Upload, FileText, CheckCircle, AlertCircle, X, Loader2 } from 'lucide-react';
+import { Upload, FileText, X } from 'lucide-react';
 import { apiClient, ApiProblemError } from '@/lib/apiClient';
 import { formatBytes } from '@/components/UsagePanel';
+import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { StepIndicator } from '@/components/ui/StepIndicator';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -152,15 +155,9 @@ export function ResumeUpload({ onUploadSuccess, className }: ResumeUploadProps) 
   const isUploading = uploadStatus === 'uploading' || uploadStatus === 'completing';
 
   return (
-    <div className={`bg-card rounded-lg border border-border p-6 shadow-sm ${className || ''}`} data-testid="resume-upload">
-      <div className="mb-4">
-        <h2 className="text-base font-semibold text-foreground">Upload Resume</h2>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          PDF and DOCX formats supported. Maximum size 5 MB. Read with exact character extraction.
-        </p>
-      </div>
+    <div className={`panel panel-pad ${className || ''}`} data-testid="resume-upload">
+      <h2 className="panel-title">Upload Resume</h2>
 
-      {/* Drag & Drop Zone */}
       <input
         ref={fileInputRef}
         type="file"
@@ -184,166 +181,117 @@ export function ResumeUpload({ onUploadSuccess, className }: ResumeUploadProps) 
         data-testid="dropzone"
         role="button"
         tabIndex={0}
+        aria-disabled={isUploading}
         aria-label="Upload dropzone: click or drag and drop a resume in PDF or DOCX format"
         onKeyDown={(e) => {
           if ((e.key === 'Enter' || e.key === ' ') && !isUploading) {
+            e.preventDefault();
             fileInputRef.current?.click();
           }
         }}
-        className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+        className={`focus-ring group mt-4 flex select-none items-center gap-4 rounded-2xl border-2 border-dashed p-5 transition-colors duration-200 sm:gap-6 sm:p-8 ${
           isDragging
-            ? 'border-primary bg-emerald-50/50'
+            ? 'border-foreground bg-agree'
             : isUploading
-            ? 'border-slate-300 bg-slate-50 cursor-not-allowed opacity-80'
-            : 'border-slate-300 hover:border-primary hover:bg-slate-50'
+              ? 'cursor-not-allowed border-input opacity-60'
+              : 'cursor-pointer border-input bg-background hover:border-primary hover:bg-accent active:bg-agree/50'
         }`}
       >
-
-        <div className="flex flex-col items-center justify-center gap-2">
-          <div className="p-3 rounded-full bg-slate-100 text-primary">
-            <Upload className="h-6 w-6 text-primary" />
-          </div>
-          <div>
-            <span className="text-sm font-medium text-foreground">
-              Click to select or drag and drop your resume
-            </span>
-            <p className="text-xs text-muted-foreground mt-0.5">PDF or DOCX (up to 5 MB)</p>
-          </div>
-        </div>
+        {/* The two inks meeting: the sheet both readers will see */}
+        <span className="relative h-14 w-14 shrink-0 sm:h-16 sm:w-16" aria-hidden="true">
+          <span className="absolute left-0 top-0 h-11 w-9 rounded-md bg-strict mix-blend-multiply transition-transform duration-300 group-hover:translate-x-1 sm:h-[3.25rem] sm:w-11" />
+          <span className="absolute bottom-0 right-0 h-11 w-9 rounded-md bg-lenient mix-blend-multiply transition-transform duration-300 group-hover:-translate-x-1 sm:h-[3.25rem] sm:w-11" />
+          <Upload className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2" strokeWidth={2.5} />
+        </span>
+        <span>
+          <span className="block text-lg font-bold leading-snug tracking-tight">
+            <span className="pointer-coarse-only">Choose your resume</span>
+            <span className="pointer-fine-only">Drop your resume here, or click to choose</span>
+          </span>
+          <span className="mt-0.5 block text-sm text-muted-foreground">PDF or DOCX, up to 5 MB</span>
+        </span>
       </div>
 
-      {/* Selected File Details */}
       {selectedFile && !isUploading && (
-        <div className="mt-4 p-3 rounded-md bg-slate-50 border border-border flex items-center justify-between">
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <FileText className="h-5 w-5 text-primary shrink-0" />
-            <div className="truncate">
-              <span className="text-xs font-semibold text-foreground truncate block">
-                {selectedFile.name}
-              </span>
-              <span className="text-[11px] text-muted-foreground">
-                {formatBytes(selectedFile.size)}
-              </span>
+        <div className="rise-in mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <FileText className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <span className="block truncate font-bold">{selectedFile.name}</span>
+              <span className="text-sm text-muted-foreground">{formatBytes(selectedFile.size)}</span>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setSelectedFile(null)}
-              className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-slate-200 transition-colors"
+              className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
               aria-label="Remove selected file"
             >
-              <X className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleUpload}
-              data-testid="upload-button"
-              className="text-xs font-semibold px-4 py-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary-hover transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              Start Upload
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
+          <Button onClick={handleUpload} data-testid="upload-button" className="shrink-0">
+            Start Upload
+          </Button>
         </div>
       )}
 
-      {/* Progress & Uploading State */}
       {isUploading && (
-        <div className="mt-4 p-4 rounded-md bg-slate-50 border border-border space-y-4" data-testid="upload-progress-container">
+        <div className="rise-in mt-5 space-y-4" data-testid="upload-progress-container">
           <div aria-live="polite" className="sr-only">
-            {uploadStatus === 'uploading' ? `Uploading ${uploadProgress ?? 0} percent` : 'Upload finished, getting your resume ready'}
+            {uploadStatus === 'uploading' ? 'Uploading' : 'Upload finished, getting your resume ready'}
           </div>
-
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              <span className="font-semibold text-foreground">
-                {uploadStatus === 'uploading' ? `Uploading ${uploadProgress ?? 0}%` : 'Upload finished, getting your resume ready...'}
-              </span>
-            </div>
+          <div className="flex min-h-[44px] items-center justify-between gap-3">
+            <span className="font-bold">
+              {uploadStatus === 'uploading'
+                ? `Uploading ${uploadProgress ?? 0}%`
+                : 'Upload finished, getting your resume ready...'}
+            </span>
             {uploadStatus === 'uploading' && (
-              <button
-                type="button"
-                onClick={handleCancel}
-                data-testid="cancel-upload-button"
-                className="text-xs text-destructive hover:underline font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive rounded"
-              >
+              <Button variant="ghost" size="sm" onClick={handleCancel} data-testid="cancel-upload-button">
                 Cancel
-              </button>
+              </Button>
             )}
           </div>
-
-          <div
-            role="progressbar"
-            aria-valuenow={uploadProgress ?? 0}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Upload progress"
-            className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden shadow-inner"
-          >
-            <div
-              className="h-full bg-primary transition-all duration-300 ease-out motion-reduce:transition-none"
-              style={{ width: `${uploadProgress ?? 5}%` }}
-            />
-          </div>
-
+          <ProgressBar value={uploadProgress ?? 0} label="Upload progress" hideLabel />
           <StepIndicator
             steps={[
-              {
-                id: 'upload',
-                name: 'Uploading',
-                status: uploadStatus === 'uploading' ? 'current' : 'complete',
-              },
-              {
-                id: 'process',
-                name: 'Processing',
-                status: uploadStatus === 'completing' ? 'current' : 'upcoming',
-              },
-              {
-                id: 'parsed',
-                name: 'Parsed',
-                status: 'upcoming',
-              },
+              { id: 'upload', name: 'Uploading', status: uploadStatus === 'uploading' ? 'current' : 'complete' },
+              { id: 'process', name: 'Processing', status: uploadStatus === 'completing' ? 'current' : 'upcoming' },
+              { id: 'parsed', name: 'Parsed', status: 'upcoming' },
             ]}
           />
         </div>
       )}
 
-      {/* Success Notification */}
       {uploadStatus === 'success' && (
-        <div
+        <Notice
+          tone="ok"
           role="status"
           data-testid="upload-success-banner"
-          className="mt-4 p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-start gap-2.5 text-xs"
+          title="Resume successfully uploaded"
+          className="rise-in mt-4"
         >
-          <CheckCircle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-          <div>
-            <span className="font-semibold block">Resume successfully uploaded</span>
-            <span>We are reading it now. This usually takes a few seconds (scanned PDFs can take longer). The status in your list changes to Parsed when it is ready.</span>
-          </div>
-        </div>
+          We are reading it now. This usually takes a few seconds (scanned PDFs can take longer). The status in your list
+          changes to Parsed when it is ready.
+        </Notice>
       )}
 
-      {/* Error Notification */}
       {errorMessage && (
-        <div
+        <Notice
+          tone="error"
           role="alert"
           data-testid="upload-error-banner"
-          className="mt-4 p-3 rounded-md bg-red-50 border border-red-200 text-red-900 flex items-start gap-2.5 text-xs"
+          title={errorDetails?.meter === 'resume_storage_bytes' ? 'Storage Quota Exceeded (HTTP 429)' : 'Upload Failed'}
+          className="mt-4"
         >
-          <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <span className="font-semibold block">
-              {errorDetails?.meter === 'resume_storage_bytes' ? 'Storage Quota Exceeded (HTTP 429)' : 'Upload Failed'}
+          {errorMessage}
+          {errorDetails?.meter === 'resume_storage_bytes' && errorDetails.limit && (
+            <span className="mt-1 block">
+              Current storage: {formatBytes(errorDetails.used ?? 0)} / {formatBytes(errorDetails.limit)}. You can delete
+              older resumes on your dashboard to free up space.
             </span>
-            <p className="text-xs">{errorMessage}</p>
-            {errorDetails?.meter === 'resume_storage_bytes' && errorDetails.limit && (
-              <p className="text-[11px] text-red-800">
-                Current storage: {formatBytes(errorDetails.used ?? 0)} / {formatBytes(errorDetails.limit)}. You can delete older resumes on your dashboard to free up space.
-              </p>
-            )}
-          </div>
-        </div>
+          )}
+        </Notice>
       )}
     </div>
   );

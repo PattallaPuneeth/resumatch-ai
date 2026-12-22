@@ -1,13 +1,12 @@
 'use client';
 
 import React from 'react';
-import { Briefcase } from 'lucide-react';
 import type { MatchExplanation } from '@/lib/apiClient';
 
 const STATUS_TEXT = {
-  meets: { label: 'Meets the experience asked for', tone: 'bg-accent text-accent-foreground' },
-  close: { label: 'A little short on experience', tone: 'bg-highlight text-highlight-foreground' },
-  below: { label: 'Well short of the experience asked for', tone: 'bg-highlight text-highlight-foreground' },
+  meets: { label: 'Meets the experience asked for', tone: 'chip-shown' },
+  close: { label: 'A little short on experience', tone: 'chip-warn' },
+  below: { label: 'Well short of the experience asked for', tone: 'chip-warn' },
 } as const;
 
 function years(n: number): string {
@@ -21,17 +20,16 @@ export function SeniorityFit({ seniority }: { seniority?: MatchExplanation['seni
   if (!seniority || seniority.status === 'unknown' || seniority.requiredYears === null) return null;
   const status = STATUS_TEXT[seniority.status];
   return (
-    <div className="border-t border-border pt-4 space-y-2" data-testid="seniority-fit">
-      <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Experience</h4>
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Briefcase className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        <span className="text-foreground">
+    <div className="mt-6 border-t border-border pt-4" data-testid="seniority-fit">
+      <h4 className="text-sm font-semibold">Experience</h4>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span>
           Job asks for {seniority.requiredYears}+ years
           {seniority.jobLevel ? ` (${seniority.jobLevel} role)` : ''}; your resume shows {years(seniority.resumeYears)}.
         </span>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.tone}`}>{status.label}</span>
+        <span className={`chip ${status.tone}`}>{status.label}</span>
       </div>
-      <p className="text-xs text-muted-foreground">Shown for context. It does not change the match score.</p>
+      <p className="mt-1.5 text-sm text-muted-foreground">Shown for context. It does not change the match score.</p>
     </div>
   );
 }

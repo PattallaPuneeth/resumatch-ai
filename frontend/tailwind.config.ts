@@ -2,6 +2,8 @@ import type { Config } from 'tailwindcss';
 
 const config: Config = {
   darkMode: ['class'],
+  // Touch screens keep a tapped element in :hover; only apply hover styles where a pointer can hover
+  future: { hoverOnlyWhenSupported: true },
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
@@ -33,6 +35,7 @@ const config: Config = {
         },
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',
+          soft: 'hsl(var(--destructive-soft))',
           foreground: 'hsl(var(--destructive-foreground))',
         },
         muted: {
@@ -51,30 +54,25 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        // Reader inks: sky = strict, lemon = non-strict, green = both agree
+        strict: { DEFAULT: 'hsl(var(--strict))', soft: 'hsl(var(--strict-soft))' },
+        lenient: { DEFAULT: 'hsl(var(--lenient))', soft: 'hsl(var(--lenient-soft))' },
+        agree: 'hsl(var(--agree))',
         highlight: {
           DEFAULT: 'hsl(var(--highlight))',
           foreground: 'hsl(var(--highlight-foreground))',
           strong: 'hsl(var(--highlight-strong))',
         },
       },
+      // Nothing on screen goes below 13px
+      fontSize: {
+        xs: ['0.8125rem', { lineHeight: '1.15rem' }],
+        sm: ['0.90625rem', { lineHeight: '1.35rem' }],
+      },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
-      },
-      keyframes: {
-        fadeSlideUp: {
-          '0%': { opacity: '0', transform: 'translateY(10px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-        shimmer: {
-          '0%': { transform: 'translateX(-100%)' },
-          '100%': { transform: 'translateX(100%)' },
-        },
-      },
-      animation: {
-        'fade-slide-up': 'fadeSlideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-        shimmer: 'shimmer 1.8s infinite linear',
       },
     },
   },

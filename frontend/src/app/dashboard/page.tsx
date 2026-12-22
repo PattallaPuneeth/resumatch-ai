@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/authContext';
 import { UsagePanel } from '@/components/UsagePanel';
 import { ResumeUpload } from '@/components/ResumeUpload';
 import { ResumeList } from '@/components/ResumeList';
-import { Loader2 } from 'lucide-react';
+import { SessionCheck } from '@/components/ui/SessionCheck';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -25,12 +25,7 @@ export default function DashboardPage() {
   }, []);
 
   if (isLoading || !isAuthenticated) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh] gap-3">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        <span className="text-xs text-muted-foreground font-medium">Verifying session...</span>
-      </div>
-    );
+    return <SessionCheck />;
   }
 
   const handleUploadSuccess = async () => {
@@ -45,31 +40,21 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl space-y-10 animate-in fade-in duration-300" data-testid="dashboard-page">
-      {/* Welcome Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950">
-            Welcome back, <span className="text-primary">{user?.username}</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Upload resumes, get improvement tips, and keep an eye on your monthly usage.
-          </p>
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10" data-testid="dashboard-page">
+      <h1 className="font-display text-3xl [overflow-wrap:anywhere] sm:text-[2.5rem]">{`Welcome back, ${user?.username}`}</h1>
+      <p className="mt-2 text-muted-foreground">Upload a resume, then compare it with a job.</p>
+
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-5 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="space-y-5">
+          <section aria-label="Resume upload section">
+            <ResumeUpload onUploadSuccess={handleUploadSuccess} />
+          </section>
+          <section aria-label="Uploaded resumes repository">
+            <ResumeList onDeleteSuccess={handleDeleteSuccess} />
+          </section>
         </div>
+        <UsagePanel layout="stack" />
       </div>
-
-      {/* Usage Panel (REQUIRED ON DASHBOARD) */}
-      <UsagePanel />
-
-      {/* Upload Dropzone */}
-      <section aria-label="Resume upload section">
-        <ResumeUpload onUploadSuccess={handleUploadSuccess} />
-      </section>
-
-      {/* Resume Management List */}
-      <section aria-label="Uploaded resumes repository">
-        <ResumeList onDeleteSuccess={handleDeleteSuccess} />
-      </section>
     </div>
   );
 }

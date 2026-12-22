@@ -6,7 +6,11 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/authContext';
 import { sanitizeNextRedirect } from '@/lib/authUtils';
 import { ApiProblemError } from '@/lib/apiClient';
-import { LogIn, AlertCircle, Clock, Loader2 } from 'lucide-react';
+import { AuthFrame } from '@/components/AuthFrame';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Notice } from '@/components/ui/Notice';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 function LoginForm() {
   const router = useRouter();
@@ -80,117 +84,76 @@ function LoginForm() {
     }
   };
 
+  const isLocked = lockoutSeconds !== null && lockoutSeconds > 0;
+
   return (
-    <div className="flex-1 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md bg-card rounded-xl border border-border p-8 shadow-sm space-y-6">
-        <div className="text-center space-y-1.5">
-          <div className="w-10 h-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-bold text-lg mx-auto mb-2 shadow-sm">
-            R
-          </div>
-          <h1 className="font-display text-xl font-semibold text-foreground">Sign in to ResuMatch AI</h1>
-          <p className="text-xs text-muted-foreground">
-            Enter your credentials to access your resumes, analyses, and usage limits.
-          </p>
-        </div>
+    <AuthFrame aside="Both readers are ready when you are.">
+      <h1 className="font-display text-3xl sm:text-4xl">Sign in to ResuMatch AI</h1>
+      <p className="mt-3 text-muted-foreground">Your resumes, matches and rewrites are waiting inside.</p>
 
-        {/* Lockout / Rate Limit Banner */}
-        {lockoutSeconds !== null && lockoutSeconds > 0 && (
-          <div
-            role="alert"
-            data-testid="lockout-banner"
-            className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 flex items-start gap-2.5 text-xs"
-          >
-            <Clock className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-semibold block">Account Temporarily Locked</span>
-              <span>
-                Multiple failed login attempts detected. Please retry in{' '}
-                <strong className="font-bold">{lockoutSeconds} seconds</strong>.
-              </span>
-            </div>
-          </div>
+      <div className="mt-6 space-y-3 empty:hidden">
+        {isLocked && (
+          <Notice tone="warn" role="alert" data-testid="lockout-banner" title="Account Temporarily Locked">
+            Multiple failed login attempts detected. Please retry in{' '}
+            <strong>{lockoutSeconds} seconds</strong>.
+          </Notice>
         )}
-
-        {/* Error Alert */}
         {errorMessage && lockoutSeconds === null && (
-          <div
-            role="alert"
-            data-testid="login-error-alert"
-            className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-900 flex items-start gap-2.5 text-xs"
-          >
-            <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
-          </div>
+          <Notice tone="error" role="alert" data-testid="login-error-alert">
+            {errorMessage}
+          </Notice>
         )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="username" className="block text-xs font-semibold text-foreground">
-              Username
-            </label>
-            <input
-              id="username"
-              type="text"
-              autoComplete="username"
-              required
-              value={username}
-              disabled={isSubmitting || (lockoutSeconds !== null && lockoutSeconds > 0)}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="e.g. candidate_jane"
-              className="w-full px-3 py-2 text-sm rounded-md border border-input bg-white text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:opacity-50"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="password" className="block text-xs font-semibold text-foreground">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              disabled={isSubmitting || (lockoutSeconds !== null && lockoutSeconds > 0)}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              className="w-full px-3 py-2 text-sm rounded-md border border-input bg-white text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:opacity-50"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting || (lockoutSeconds !== null && lockoutSeconds > 0)}
-            data-testid="login-submit-button"
-            className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-md bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary-hover transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Signing in...</span>
-              </>
-            ) : (
-              <>
-                <LogIn className="h-4 w-4" />
-                <span>Sign in</span>
-              </>
-            )}
-          </button>
-        </form>
-
-        <div className="text-center pt-2 border-t border-border">
-          <p className="text-xs text-muted-foreground">
-            Don&apos;t have an account?{' '}
-            <Link
-              href={`/signup${nextPath !== '/dashboard' ? `?next=${encodeURIComponent(nextPath)}` : ''}`}
-              className="font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
-            >
-              Sign up
-            </Link>
-          </p>
-        </div>
       </div>
-    </div>
+
+      <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <Input
+          id="username"
+          label="Username"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="next"
+          required
+          value={username}
+          disabled={isSubmitting || isLocked}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="e.g. candidate_jane"
+        />
+        <PasswordInput
+          id="password"
+          label="Password"
+          autoComplete="current-password"
+          enterKeyHint="go"
+          required
+          value={password}
+          disabled={isSubmitting || isLocked}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={isLocked}
+          isLoading={isSubmitting}
+          loadingText="Signing in..."
+          data-testid="login-submit-button"
+        >
+          Sign in
+        </Button>
+      </form>
+
+      <p className="mt-6 text-muted-foreground">
+        Don&apos;t have an account?{' '}
+        <Link
+          href={`/signup${nextPath !== '/dashboard' ? `?next=${encodeURIComponent(nextPath)}` : ''}`}
+          className="text-link focus-ring inline-block py-2"
+        >
+          Sign up
+        </Link>
+      </p>
+    </AuthFrame>
   );
 }
 

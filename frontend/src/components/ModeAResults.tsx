@@ -2,14 +2,9 @@
 
 import React from 'react';
 import { ImprovementsResponse } from '@/lib/apiClient';
-import {
-  AlertCircle,
-  FileText,
-  Briefcase,
-  Sparkles,
-  Info,
-  Wand2,
-} from 'lucide-react';
+import { Wand2 } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
 
 interface ModeAResultsProps {
   data: ImprovementsResponse;
@@ -17,226 +12,140 @@ interface ModeAResultsProps {
   onFixBullet?: (bullet: string) => void;
 }
 
-interface FindingBadgeConfig {
-  label: string;
-  className: string;
-}
-
-function getFindingBadge(type: string, message: string): FindingBadgeConfig {
+function findingLabel(type: string, message: string): string {
   const t = type?.toUpperCase() || '';
   const m = message?.toLowerCase() || '';
-
-  if (t === 'NO_ACTION_VERB' || m.includes('action verb')) {
-    return {
-      label: 'Action Verb Needed',
-      className: 'bg-amber-100 text-amber-900 border-amber-200',
-    };
-  }
-  if (t === 'MISSING_SECTION' || m.includes('missing standard')) {
-    return {
-      label: 'Format Warning',
-      className: 'bg-rose-100 text-rose-900 border-rose-200',
-    };
-  }
-  if (t === 'WEAK_PHRASE' || m.includes('weak phrase')) {
-    return {
-      label: 'Weak Phrase',
-      className: 'bg-orange-100 text-orange-900 border-orange-200',
-    };
-  }
-  if (t === 'OVERLY_LONG_BULLET' || m.includes('long')) {
-    return {
-      label: 'Length Warning',
-      className: 'bg-blue-100 text-blue-900 border-blue-200',
-    };
-  }
+  if (t === 'NO_ACTION_VERB' || m.includes('action verb')) return 'Action Verb Needed';
+  if (t === 'MISSING_SECTION' || m.includes('missing standard')) return 'Format Warning';
+  if (t === 'WEAK_PHRASE' || m.includes('weak phrase')) return 'Weak Phrase';
+  if (t === 'OVERLY_LONG_BULLET' || m.includes('long')) return 'Length Warning';
   if (t === 'NO_METRIC_OR_NUMBER' || m.includes('metric') || m.includes('number') || m.includes('quantif')) {
-    return {
-      label: 'Impact / Metric Needed',
-      className: 'bg-purple-100 text-purple-900 border-purple-200',
-    };
+    return 'Impact / Metric Needed';
   }
-  if (t === 'REPEATED_OPENING_VERB' || m.includes('repeat')) {
-    return {
-      label: 'Repetition',
-      className: 'bg-slate-100 text-slate-800 border-slate-200',
-    };
-  }
-  return {
-    label: 'Format Warning',
-    className: 'bg-amber-100 text-amber-900 border-amber-200',
-  };
+  if (t === 'REPEATED_OPENING_VERB' || m.includes('repeat')) return 'Repetition';
+  return 'Format Warning';
 }
 
 export function ModeAResults({ data, className = '', onFixBullet }: ModeAResultsProps) {
-
-
   return (
-    <div data-testid="mode-a-results" className={`space-y-6 ${className}`}>
-      {/* 4. LLM Status Notice */}
+    <div data-testid="mode-a-results" className={`space-y-5 ${className}`}>
+      <h2 className="font-display px-1 text-2xl sm:text-3xl">Your resume check</h2>
+
       {data.llmStatus === 'UNAVAILABLE' ? (
-        <aside
-          data-testid="llm-unavailable-notice"
-          className="p-4 bg-slate-50 border border-slate-200 rounded-lg flex items-start gap-3 text-xs text-slate-700"
-        >
-          <Info className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1">
-            <h4 className="font-semibold text-foreground">
-              AI explanation unavailable, showing deterministic results
-            </h4>
-            <p className="text-muted-foreground">
-              The written AI summary is not available right now. Your formatting checks, content
-              findings and role suggestions below are complete.
-            </p>
-          </div>
-        </aside>
+        <Notice data-testid="llm-unavailable-notice" title="AI explanation unavailable, showing deterministic results">
+          Only the written summary is missing right now. Your findings and role suggestions below are complete.
+        </Notice>
       ) : (
         data.explanation && (
           <section
             aria-labelledby="ai-summary-heading"
             data-testid="mode-a-llm-explanation"
-            className="bg-white rounded-lg border border-border p-5 space-y-3 shadow-sm"
+            className="rounded-2xl bg-agree p-5 sm:p-6"
           >
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h3 id="ai-summary-heading" className="font-bold text-sm text-foreground">
-                Executive Resume Summary & Next Steps
-              </h3>
-            </div>
-            <p className="text-xs text-slate-700 leading-relaxed">{data.explanation.summary}</p>
+            <h3 id="ai-summary-heading" className="panel-title">
+              Summary and next steps
+            </h3>
+            <p className="mt-2 max-w-[70ch] text-[1.0625rem] leading-relaxed">{data.explanation.summary}</p>
             {data.explanation.prioritizedNextSteps && data.explanation.prioritizedNextSteps.length > 0 && (
-              <div className="space-y-1.5 pt-2 border-t border-border">
-                <h4 className="text-xs font-semibold text-foreground">Recommended Next Steps:</h4>
-                <ul className="list-disc list-inside text-xs text-slate-600 space-y-1">
-                  {data.explanation.prioritizedNextSteps.map((step, idx) => (
-                    <li key={idx}>{step}</li>
-                  ))}
-                </ul>
-              </div>
+              <ol className="mt-4 max-w-[70ch] list-decimal space-y-1.5 pl-5 font-medium leading-relaxed marker:font-bold">
+                {data.explanation.prioritizedNextSteps.map((step, idx) => (
+                  <li key={idx}>{step}</li>
+                ))}
+              </ol>
             )}
           </section>
         )
       )}
 
-      {/* 6. Deterministic Content Findings */}
       {data.contentFindings && data.contentFindings.length > 0 && (
         <section
           aria-labelledby="content-findings-heading"
           data-testid="content-findings-section"
-          className="bg-white rounded-lg border border-border p-5 space-y-4 shadow-sm"
+          id="result-findings"
+          className="jump-target panel panel-pad"
         >
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h3 id="content-findings-heading" className="font-bold text-sm text-foreground">
-                Content Findings & Span Issues ({data.contentFindings.length})
-              </h3>
-            </div>
-            <span className="text-xs text-muted-foreground">Actionable resume fixes found by automatic checks</span>
-          </div>
-
-          <div className="space-y-3">
-            {data.contentFindings.map((finding, idx) => {
-              const badge = getFindingBadge(finding.type, finding.message);
-              return (
-                <div
-                  key={`finding-${idx}`}
-                  data-testid={`content-finding-${idx}`}
-                  className="p-3.5 rounded-lg bg-white border border-border space-y-2 text-xs shadow-xs"
-                >
-                  <div className="flex items-start sm:items-center justify-between gap-2 flex-wrap">
-                    <span className="font-semibold text-foreground flex items-center gap-1.5 flex-1 min-w-[200px]">
-                      <AlertCircle className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
-                      <span>{finding.message}</span>
-                    </span>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className={`text-[11px] font-medium px-2 py-0.5 rounded border ${badge.className}`}>
-                        {badge.label}
-                      </span>
-                      <span
-                        data-testid={`content-finding-span-${idx}`}
-                        className="text-[10px] font-mono text-slate-400"
-                        title={`Offset characters ${finding.startChar} to ${finding.endChar} in canonical resume text`}
-                      >
-                        chars {finding.startChar}–{finding.endChar}
-                      </span>
-                      {finding.quote && onFixBullet && (
-                        <button
-                          type="button"
-                          onClick={() => onFixBullet(finding.quote)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-300 rounded transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer"
-                        >
-                          <Wand2 className="h-3 w-3 text-emerald-700" aria-hidden="true" />
-                          <span>Fix with AI</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
+          <h3 id="content-findings-heading" className="panel-title">
+            Lines to fix ({data.contentFindings.length})
+          </h3>
+          <div className="mt-2 divide-y divide-border">
+            {data.contentFindings.map((finding, idx) => (
+              <div
+                key={`finding-${idx}`}
+                data-testid={`content-finding-${idx}`}
+                className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+              >
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className="chip chip-warn">{findingLabel(finding.type, finding.message)}</span>
+                  <p className="mt-1.5 font-bold">{finding.message}</p>
                   {finding.quote && (
-                    <div className="p-2.5 bg-slate-50 border-l-2 border-primary rounded-r text-slate-800 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap">
-                      {finding.quote}
-                    </div>
+                    <p className="mt-1 whitespace-pre-wrap leading-relaxed text-muted-foreground">
+                      &ldquo;{finding.quote}&rdquo;
+                    </p>
+                  )}
+                  {finding.endChar > finding.startChar && (
+                    <span
+                      data-testid={`content-finding-span-${idx}`}
+                      className="mt-1 block text-sm text-muted-foreground"
+                      title={`Offset characters ${finding.startChar} to ${finding.endChar} in canonical resume text`}
+                    >
+                      chars {finding.startChar}–{finding.endChar}
+                    </span>
                   )}
                 </div>
-              );
-            })}
+                {finding.quote && onFixBullet && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="shrink-0 self-start"
+                    onClick={() => onFixBullet(finding.quote)}
+                    leftIcon={<Wand2 className="h-4 w-4" />}
+                  >
+                    Fix with AI
+                  </Button>
+                )}
+              </div>
+            ))}
           </div>
         </section>
       )}
 
-      {/* 7. ML-Ranked Role Suggestions */}
       {data.suggestedRoles && data.suggestedRoles.length > 0 && (
         <section
           aria-labelledby="suggested-roles-heading"
           data-testid="suggested-roles-section"
-          className="bg-white rounded-lg border border-border p-5 space-y-4 shadow-sm"
+          id="result-roles"
+          className="jump-target panel panel-pad"
         >
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <div className="flex items-center gap-2">
-              <Briefcase className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h3 id="suggested-roles-heading" className="font-bold text-sm text-foreground">
-                ML-Ranked Role Matches ({data.suggestedRoles.length})
-              </h3>
-            </div>
-            <span className="text-xs text-muted-foreground">Derived from career taxonomy chunk embeddings</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          <h3 id="suggested-roles-heading" className="panel-title">
+            Roles that fit your experience ({data.suggestedRoles.length})
+          </h3>
+          <div className="mt-2 divide-y divide-border">
             {data.suggestedRoles.map((role, idx) => (
               <div
                 key={role.title}
                 data-testid={`suggested-role-${idx}`}
-                className="p-3.5 rounded-lg border border-border bg-slate-50/50 space-y-2 text-xs"
+                className="flex items-start justify-between gap-4 py-4 last:pb-0"
               >
-                <div className="flex items-start justify-between gap-1">
-                  <h4 className="font-bold text-foreground line-clamp-1">{role.title}</h4>
-                  <span
-                    data-testid={`role-score-${idx}`}
-                    className="font-mono font-bold text-primary px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 shrink-0"
-                  >
-                    {role.similarityScore}
-                  </span>
-                </div>
-
-                {role.matchedSkills && role.matchedSkills.length > 0 && (
-                  <div className="space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-emerald-800 tracking-wider">
-                      Matched Skills:
-                    </span>
-                    <div className="flex flex-wrap gap-1">
+                <div className="min-w-0">
+                  <h4 className="font-bold">{role.title}</h4>
+                  {role.matchedSkills && role.matchedSkills.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <span className="sr-only">Matched skills:</span>
                       {role.matchedSkills.slice(0, 4).map((s) => (
-                        <span
-                          key={s}
-                          className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
-                        >
+                        <span key={s} className="chip chip-shown">
                           {s}
                         </span>
                       ))}
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
+                <span
+                  data-testid={`role-score-${idx}`}
+                  title="How close this role is to your resume"
+                  className="text-lg font-extrabold"
+                >
+                  {role.similarityScore}
+                </span>
               </div>
             ))}
           </div>

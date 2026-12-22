@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from '@/lib/authContext';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -20,7 +21,9 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
+      <MotionConfig reducedMotion="user">
+        <AuthProvider>{children}</AuthProvider>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

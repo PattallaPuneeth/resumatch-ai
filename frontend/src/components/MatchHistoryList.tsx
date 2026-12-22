@@ -2,6 +2,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient, ResumeMatchHistoryItem, ApiProblemError } from '../lib/apiClient';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
+import { Skeleton } from './ui/Skeleton';
 
 interface MatchHistoryListProps {
   resumeId: string;
@@ -68,14 +71,11 @@ export function MatchHistoryList({
 
   if (isLoading) {
     return (
-      <div className="bg-white border border-slate-200 rounded-lg p-5 my-6">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-          <div className="h-5 bg-slate-200 rounded w-48 animate-pulse" />
-          <div className="h-4 bg-slate-200 rounded w-20 animate-pulse" />
-        </div>
-        <div className="space-y-3 mt-4">
+      <div className="panel panel-pad">
+        <Skeleton className="h-6 w-44" />
+        <div className="mt-5 space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-16 bg-slate-100 rounded animate-pulse" />
+            <Skeleton key={i} className="h-14" />
           ))}
         </div>
       </div>
@@ -84,144 +84,97 @@ export function MatchHistoryList({
 
   if (error) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 my-6 text-sm text-red-900 flex items-center justify-between">
-        <div>
-          <span className="font-semibold block">Error loading match history</span>
-          <span>{error}</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => fetchMatches(0, false)}
-          className="px-3 py-1.5 bg-red-100 hover:bg-red-200 text-red-900 rounded font-medium text-xs min-h-[36px]"
-        >
+      <div className="panel panel-pad">
+        <Notice tone="error" role="alert" title="Error loading match history">
+          {error}
+        </Notice>
+        <Button variant="secondary" size="sm" className="mt-3" onClick={() => fetchMatches(0, false)}>
           Retry
-        </button>
+        </Button>
       </div>
     );
   }
 
   return (
-    <section aria-labelledby="history-heading" className="bg-white border border-slate-200 rounded-lg p-5 my-6 shadow-sm">
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-        <div>
-          <h3 id="history-heading" className="text-base font-bold text-slate-900">
-            Target Job Matches ({total})
-          </h3>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Historical evaluations for this resume. Results persist across page refreshes.
-          </p>
-        </div>
-
-        {onAddJobClick && (
-          <button
-            type="button"
-            onClick={onAddJobClick}
-            className="text-xs px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded font-semibold min-h-[36px]"
-          >
-            + Match New JD
-          </button>
-        )}
-      </div>
+    <section aria-labelledby="history-heading" className="panel panel-pad">
+      <h2 id="history-heading" className="panel-title">
+        Target Job Matches ({total})
+      </h2>
 
       {matches.length === 0 ? (
-        <div className="text-center py-8 text-slate-500 text-sm">
+        <div className="mt-2 text-muted-foreground">
           <p>No job descriptions have been matched against this resume yet.</p>
-          <p className="text-xs text-slate-400 mt-1">
-            Choose &ldquo;Resume + job description&rdquo; above to calculate your match score.
-          </p>
+          <p className="mt-1 text-sm">Choose &ldquo;Resume + job description&rdquo; to run your first one.</p>
         </div>
       ) : (
-        <div className="mt-4 space-y-2.5">
-          {matches.map((item) => {
-            const isActive = activeJobId === item.jobId;
-            const formattedDate = new Date(item.createdAt).toLocaleDateString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            });
+        <>
+          <ul className="mt-2 divide-y divide-border">
+            {matches.map((item) => {
+              const isActive = activeJobId === item.jobId;
+              const formattedDate = new Date(item.createdAt).toLocaleDateString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              });
+              const twoMode = item.item1Result?.twoMode;
 
-            return (
-              <div
-                key={item.id}
-                className={`p-3.5 rounded-lg border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 stagger-item ${
-                  isActive
-                    ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
-                    : 'border-slate-200 hover:border-slate-300 bg-white'
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-slate-900 text-sm">
-                      {item.job.title}
-                    </span>
-                    <span className="text-slate-400 text-xs">at</span>
-                    <span className="text-slate-700 text-xs font-medium">
-                      {item.job.company}
-                    </span>
-
-                    {item.analysis?.llmStatus === 'SUCCESS' && (
-                      <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-medium">
-                        AI Analyzed
-                      </span>
-                    )}
-                    {item.analysis?.llmStatus === 'UNAVAILABLE' && (
-                      <span className="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">
-                        Score only
-                      </span>
-                    )}
+              return (
+                <li key={item.id} className="py-4 [overflow-wrap:anywhere]">
+                  <p className="font-bold leading-snug">{item.job.title}</p>
+                  <p className="text-sm text-muted-foreground">
+                    <span>{item.job.company}</span>, <span>{formattedDate}</span>
+                  </p>
+                  {twoMode && (
+                    <p data-testid="history-two-modes" className="mt-2 flex flex-wrap gap-1.5 text-sm font-medium">
+                      <span className="rounded-md bg-strict px-2 py-0.5">Strict: {twoMode.strict}</span>
+                      <span className="rounded-md bg-lenient px-2 py-0.5">Non-strict: {twoMode.non_strict}</span>
+                    </p>
+                  )}
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <p className="text-sm text-muted-foreground">
+                      {item.matchScore === null ? (
+                        <span>No match score</span>
+                      ) : (
+                        <>
+                          {twoMode ? 'Older score' : 'Score'}{' '}
+                          <span className="font-bold text-foreground">{`${item.matchScore}%`}</span>
+                        </>
+                      )}
+                      {item.analysis?.llmStatus === 'SUCCESS' && <span className="block">AI Analyzed</span>}
+                      {item.analysis?.llmStatus === 'UNAVAILABLE' && <span className="block">Score only</span>}
+                    </p>
+                    <Button
+                      variant={isActive ? 'ghost' : 'secondary'}
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => onSelectMatch(item.jobId)}
+                      disabled={isActive}
+                    >
+                      {isActive ? 'Viewing' : 'View Results'}
+                    </Button>
                   </div>
-
-                  <div className="flex items-center gap-3 text-xs text-slate-500 flex-wrap">
-                    <span>Evaluated {formattedDate}</span>
-                    {item.item1Result?.twoMode && (
-                      <span data-testid="history-two-modes" className="font-medium text-slate-700">
-                        Strict: {item.item1Result.twoMode.strict} · Non-strict: {item.item1Result.twoMode.non_strict}
-                      </span>
-                    )}
-                    {item.subScores?.crossEncoderScore !== undefined && item.subScores.crossEncoderScore !== null && (
-                      <span>Requirement fit: {item.subScores.crossEncoderScore}</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 self-end sm:self-center">
-                  <div className="text-right">
-                    <span className="text-xs text-slate-500 block">Item 1 score</span>
-                    <span className="text-base font-bold text-slate-900">
-                      {item.matchScore === null ? 'No Item 1 score' : `${item.matchScore}%`}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectMatch(item.jobId)}
-                    disabled={isActive}
-                    className={`px-3 py-1.5 rounded text-xs font-medium min-h-[36px] ${
-                      isActive
-                        ? 'bg-emerald-700 text-white cursor-default'
-                        : 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
-                    }`}
-                  >
-                    {isActive ? 'Viewing' : 'View Results'}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-
+                </li>
+              );
+            })}
+          </ul>
           {matches.length < total && (
-            <div className="pt-2 text-center">
-              <button
-                type="button"
-                onClick={() => fetchMatches(matches.length, true)}
-                disabled={isLoadingMore}
-                className="text-xs text-emerald-700 hover:text-emerald-800 font-semibold underline min-h-[36px] px-3 py-1"
-              >
-                {isLoadingMore ? 'Loading more...' : `Load more (${total - matches.length} remaining)`}
-              </button>
-            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full"
+              onClick={() => fetchMatches(matches.length, true)}
+              disabled={isLoadingMore}
+            >
+              {isLoadingMore ? 'Loading more...' : `Load more (${total - matches.length} remaining)`}
+            </Button>
           )}
-        </div>
+        </>
+      )}
+
+      {onAddJobClick && (
+        <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={onAddJobClick}>
+          Match a new job
+        </Button>
       )}
     </section>
   );

@@ -19,14 +19,8 @@ import { JobSuggestionsList } from '@/components/JobSuggestionsList';
 import { BulletEditor } from '@/components/BulletEditor';
 import { ResumeExport } from '@/components/ResumeExport';
 import { MatchHistoryList } from '@/components/MatchHistoryList';
-import {
-  RefreshCw,
-  AlertCircle,
-  Clock,
-  CheckCircle2,
-  ChevronRight,
-  Layers,
-} from 'lucide-react';
+import { Notice } from '@/components/ui/Notice';
+import AnalyzeLoading from './loading';
 
 // Scoring and the write-up run on a worker queue, so under load they can take a minute or more.
 const MAX_RESULT_WAIT_MS = 120_000;
@@ -130,7 +124,9 @@ function AnalyzePageContent() {
   // Move focus to result region when results arrive for screen readers
   useEffect(() => {
     if (modeAResults || modeBAnalysis) {
-      resultsRegionRef.current?.focus();
+      // Focusing a region taller than the screen would scroll to its middle, past the verdict
+      resultsRegionRef.current?.focus({ preventScroll: true });
+      resultsRegionRef.current?.scrollIntoView?.({ block: 'start' });
     }
   }, [modeAResults, modeBAnalysis]);
 
@@ -407,161 +403,165 @@ function AnalyzePageContent() {
     }
   };
 
+  const showA = selectedMode === 'A' && modeAResults;
+  const showB = selectedMode === 'B' && modeBAnalysis;
+  const jumpLinks = showB
+    ? [
+        ['result-overview', 'Result'],
+        ...(modeBMatch
+          ? [
+              ['result-skills', 'Skills'],
+              ['result-passages', 'Passages'],
+            ]
+          : []),
+        ...(modeBAnalysis.result?.prioritized_improvements?.length || modeBAnalysis.result?.gaps?.length
+          ? [['result-fixes', 'Fixes']]
+          : []),
+        ['result-jobs', 'Jobs'],
+        ['bullet-editor', 'Rewrite'],
+      ]
+    : showA
+      ? [
+          ...(modeAResults.contentFindings?.length ? [['result-findings', 'Lines to fix']] : []),
+          ...(modeAResults.suggestedRoles?.length ? [['result-roles', 'Roles']] : []),
+          ['result-jobs', 'Jobs'],
+          ['bullet-editor', 'Rewrite'],
+        ]
+      : [];
+
   return (
-    <div className="flex-1 flex flex-col bg-secondary">
-      <div className="flex-1 container mx-auto px-4 sm:px-6 py-8 max-w-5xl space-y-8">
-        {/* Page Header */}
-        <header className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
-              Analyze a resume
-            </h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Get improvement tips, match it against a job post, or find roles that fit.
-          </p>
-        </header>
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+      <h1 className="font-display text-3xl sm:text-[2.5rem]">Analyze a resume</h1>
+      <p className="mt-2 text-muted-foreground">Check it on its own, or read it next to a job post.</p>
 
-        {/* Reused 8A Usage Panel */}
-        <UsagePanel />
-
-        {/* Analyze Selector (Resume Picker, Mode Switch, JD Paste) */}
-        <AnalyzeSelector
-          resumes={resumes}
-          selectedResumeId={selectedResumeId}
-          onSelectResume={handleSelectResume}
-          selectedMode={selectedMode}
-          onSelectMode={(mode) => {
-            setSelectedMode(mode);
-            setErrorMessage(null);
-          }}
-          onSubmitModeA={handleRunModeA}
-          onSubmitModeB={handleRunModeB}
-          isSubmitting={isSubmitting}
-          historyMatches={selectedResumeId ? resumeMatchHistory[selectedResumeId] || [] : []}
-          onSelectHistoryMatch={handleSelectHistoryMatch}
-          usageData={usageData}
-        />
-
-        {/* Persistent Match & JD History List */}
-        {selectedResumeId && (
-          <MatchHistoryList
-            resumeId={selectedResumeId}
-            activeJobId={currentJobId}
-            refreshKey={historyRefreshKey}
-            onSelectMatch={handleSelectHistoryMatch}
-            onAddJobClick={() => {
-              setSelectedMode('B');
+      {/* One column on phones, in reading order: set up, results, history, tools. On laptops the
+          history and usage sit beside everything else. */}
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-5 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]">
+        <div className="space-y-5 lg:col-start-1 lg:row-start-1">
+          <AnalyzeSelector
+            resumes={resumes}
+            selectedResumeId={selectedResumeId}
+            onSelectResume={handleSelectResume}
+            selectedMode={selectedMode}
+            onSelectMode={(mode) => {
+              setSelectedMode(mode);
+              setErrorMessage(null);
             }}
+            onSubmitModeA={handleRunModeA}
+            onSubmitModeB={handleRunModeB}
+            isSubmitting={isSubmitting}
+            historyMatches={selectedResumeId ? resumeMatchHistory[selectedResumeId] || [] : []}
+            onSelectHistoryMatch={handleSelectHistoryMatch}
+            usageData={usageData}
           />
-        )}
 
-        {/* In-Flight Progress State */}
-        {isSubmitting && (
-          <div
-            data-testid="analysis-progress-banner"
-            role="status"
-            className="p-5 bg-white rounded-lg border border-primary/30 shadow-xs flex items-center gap-3 text-xs text-foreground"
-          >
-            <RefreshCw className="h-5 w-5 text-primary animate-spin shrink-0" aria-hidden="true" />
-            <div className="space-y-0.5">
-              <p className="font-bold text-sm text-primary">Analysis In Progress</p>
-              <p className="text-muted-foreground">{progressStep || 'Processing your request...'}</p>
+          {isSubmitting && (
+            <div
+              data-testid="analysis-progress-banner"
+              role="status"
+              className="rise-in relative overflow-hidden rounded-2xl bg-accent p-5 pb-6"
+            >
+              <p className="text-lg font-bold tracking-tight">Reading your resume</p>
+              <p className="mt-0.5">{progressStep || 'Processing your request...'}</p>
+              <span className="progress-sweep absolute bottom-0 left-0 h-1.5 w-1/3 bg-primary" aria-hidden="true" />
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Global Error Banner */}
-        {errorMessage && (
-          <div
-            role="alert"
-            data-testid="analyze-error-alert"
-            className="p-4 bg-red-50 border border-red-200 rounded-lg text-xs text-red-900 flex items-start gap-2.5"
-          >
-            <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-1">
-              <p className="font-semibold">Analysis Failed</p>
-              <p>{errorMessage}</p>
-            </div>
-          </div>
-        )}
+          {errorMessage && (
+            <Notice tone="error" role="alert" data-testid="analyze-error-alert" title="Analysis Failed">
+              {errorMessage}
+            </Notice>
+          )}
+        </div>
 
-        {/* Mode A Results */}
-        {selectedMode === 'A' && modeAResults && (
+        {(showA || showB) && (
           <div
             ref={resultsRegionRef}
             tabIndex={-1}
-            aria-label="Mode A Analysis Results"
-            className="space-y-8 animate-in fade-in duration-300 focus:outline-none"
+            role="region"
+            aria-label={showA ? 'Resume check results' : 'Job match results'}
+            className="results-region space-y-5 focus:outline-none lg:col-start-1 lg:row-start-2"
           >
-            <ModeAResults
-              data={modeAResults}
-              onFixBullet={(bullet) => {
-                setBulletToEdit(bullet);
-                const el = document.getElementById('bullet-editor-heading');
-                if (el) {
-                  el.scrollIntoView({ behavior: 'smooth' });
-                }
+            <nav
+              aria-label="Jump to a result"
+              className="sticky top-[calc(var(--header-h)+env(safe-area-inset-top,0px))] z-20 -mx-4 bg-background px-4 py-2 sm:-mx-1 sm:px-1"
+            >
+              <ul className="no-scrollbar flex gap-1 overflow-x-auto">
+                {jumpLinks.map(([id, label]) => (
+                  <li key={id} className="shrink-0">
+                    <a
+                      href={`#${id}`}
+                      className="focus-ring flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground active:bg-agree"
+                    >
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            {showA && (
+              <ModeAResults
+                data={modeAResults}
+                onFixBullet={(bullet) => {
+                  setBulletToEdit(bullet);
+                  document.getElementById('bullet-editor')?.scrollIntoView();
+                }}
+              />
+            )}
+            {showB && <ModeBResults analysis={modeBAnalysis} matchResult={modeBMatch} />}
+
+            {selectedResumeId && (
+              <JobSuggestionsList
+                resumeId={selectedResumeId}
+                targetJobId={showB ? currentJobId : undefined}
+                usageData={usageData}
+                onQuotaConsumed={refetchUsage}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Scrolls until its end shows, then stays, so past matches are in reach beside a long result */}
+        <aside
+          aria-label="Past matches and usage"
+          className="space-y-5 lg:sticky lg:bottom-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-end"
+        >
+          {selectedResumeId && (
+            <MatchHistoryList
+              resumeId={selectedResumeId}
+              activeJobId={currentJobId}
+              refreshKey={historyRefreshKey}
+              onSelectMatch={handleSelectHistoryMatch}
+              onAddJobClick={() => {
+                setSelectedMode('B');
+                // The form is above on phones, so take the person to it
+                requestAnimationFrame(() => document.getElementById('jd-title')?.focus());
               }}
             />
-
-            {/* Suggestions Panel for Mode A */}
-            {selectedResumeId && (
-              <JobSuggestionsList
-                resumeId={selectedResumeId}
-                usageData={usageData}
-                onQuotaConsumed={refetchUsage}
-              />
-            )}
-          </div>
-        )}
-
-        {/* Mode B Results */}
-        {selectedMode === 'B' && modeBAnalysis && (
-          <div
-            ref={resultsRegionRef}
-            tabIndex={-1}
-            aria-label="Mode B Analysis Results"
-            className="space-y-8 animate-in fade-in duration-300 focus:outline-none"
-          >
-            <ModeBResults analysis={modeBAnalysis} matchResult={modeBMatch} />
-
-            {/* Suggestions Panel for Mode B */}
-            {selectedResumeId && (
-              <JobSuggestionsList
-                resumeId={selectedResumeId}
-                targetJobId={currentJobId}
-                usageData={usageData}
-                onQuotaConsumed={refetchUsage}
-              />
-            )}
-          </div>
-        )}
-
-        {/* Interactive Bullet Editor (Available for all PARSED resumes) */}
-        {selectedResumeId && (
-          <BulletEditor
-            resumeId={selectedResumeId}
-            bullets={resumeBullets}
-            jobs={jobsList}
-            analysesMeter={usageData?.meters?.analyses}
-            onUsageChange={refetchUsage}
-            initialBullet={bulletToEdit}
-            acceptedRewrites={acceptedByResume[selectedResumeId] ?? {}}
-            onAccept={(original, rewritten) =>
-              setAcceptedByResume((prev) => ({
-                ...prev,
-                [selectedResumeId]: { ...(prev[selectedResumeId] ?? {}), [original]: rewritten },
-              }))
-            }
-          />
-        )}
+          )}
+          <UsagePanel layout="stack" />
+        </aside>
 
         {selectedResumeId && (
-          <ResumeExport
-            resumeId={selectedResumeId}
-            acceptedRewrites={acceptedByResume[selectedResumeId] ?? {}}
-          />
+          <div className="space-y-5 lg:col-start-1 lg:row-start-3">
+            <BulletEditor
+              resumeId={selectedResumeId}
+              bullets={resumeBullets}
+              jobs={jobsList}
+              analysesMeter={usageData?.meters?.analyses}
+              onUsageChange={refetchUsage}
+              initialBullet={bulletToEdit}
+              acceptedRewrites={acceptedByResume[selectedResumeId] ?? {}}
+              onAccept={(original, rewritten) =>
+                setAcceptedByResume((prev) => ({
+                  ...prev,
+                  [selectedResumeId]: { ...(prev[selectedResumeId] ?? {}), [original]: rewritten },
+                }))
+              }
+            />
+            <ResumeExport resumeId={selectedResumeId} acceptedRewrites={acceptedByResume[selectedResumeId] ?? {}} />
+          </div>
         )}
       </div>
     </div>
@@ -570,16 +570,7 @@ function AnalyzePageContent() {
 
 export default function AnalyzePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex-1 flex items-center justify-center p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-            <RefreshCw className="h-4 w-4 animate-spin text-primary" />
-            <span>Loading analyze workspace...</span>
-          </div>
-        </div>
-      }
-    >
+    <Suspense fallback={<AnalyzeLoading />}>
       <AnalyzePageContent />
     </Suspense>
   );

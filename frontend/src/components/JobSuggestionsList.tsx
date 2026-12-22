@@ -4,22 +4,13 @@ import React, { useState } from 'react';
 import {
   apiClient,
   JobSuggestionsResponse,
-  ScoredJobSuggestion,
   UserUsageResponse,
 } from '@/lib/apiClient';
 import { validateExternalUrl } from '@/lib/safeUrl';
-import {
-  Briefcase,
-  ExternalLink,
-  MapPin,
-  Calendar,
-  Sparkles,
-  AlertCircle,
-  RefreshCw,
-  Info,
-  CheckCircle2,
-  XCircle,
-} from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Notice } from '@/components/ui/Notice';
 
 interface JobSuggestionsListProps {
   resumeId: string;
@@ -91,169 +82,93 @@ export function JobSuggestionsList({
     <section
       data-testid="job-suggestions-panel"
       aria-labelledby="job-suggestions-title"
-      className={`bg-white rounded-lg border border-border p-5 space-y-6 shadow-sm ${className}`}
+      id="result-jobs"
+      className={`jump-target panel panel-pad ${className}`}
     >
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Briefcase className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h3 id="job-suggestions-title" className="font-bold text-base text-foreground">
-              Suggested Job Listings
-            </h3>
-          </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Discover roles matching your resume embedding and parsed skill profile.
-          </p>
-        </div>
-
-        {/* Quota Indicator */}
-        <div className="flex items-center gap-2">
-          <span
-            data-testid="suggestions-quota-note"
-            className="text-xs px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-medium border border-slate-200"
-          >
-            Quota:{' '}
-            <span className="font-semibold text-foreground">
-              {typeof remainingQuota === 'number' ? `${remainingQuota} remaining` : remainingQuota}
-            </span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="job-suggestions-title" className="panel-title">
+          Suggested Job Listings
+        </h2>
+        <span data-testid="suggestions-quota-note" className="text-sm text-muted-foreground">
+          Searches:{' '}
+          <span className="font-semibold text-foreground">
+            {typeof remainingQuota === 'number' ? `${remainingQuota} remaining` : remainingQuota}
           </span>
-        </div>
+        </span>
       </div>
 
-      {/* Filter and Trigger Bar */}
-      <div className="flex flex-col md:flex-row gap-3">
-        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="suggest-location" className="block text-xs font-semibold text-slate-700 mb-1">
-              Location Filter (Optional)
-            </label>
-            <input
-              id="suggest-location"
-              type="text"
-              placeholder="e.g. Remote, New York, NY"
-              maxLength={100}
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              className="w-full text-xs px-3 py-2 border border-slate-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="suggest-seniority" className="block text-xs font-semibold text-slate-700 mb-1">
-              Seniority Filter (Optional)
-            </label>
-            <input
-              id="suggest-seniority"
-              type="text"
-              placeholder="e.g. Senior, Lead, Mid-Level"
-              maxLength={50}
-              value={seniority}
-              onChange={(e) => setSeniority(e.target.value)}
-              className="w-full text-xs px-3 py-2 border border-slate-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-end">
-          <button
-            type="button"
-            data-testid="fetch-suggestions-btn"
-            onClick={fetchSuggestions}
-            disabled={isLoading || isMeterBlocked}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-primary hover:bg-[hsl(var(--primary-hover))] text-primary-foreground text-xs font-semibold rounded-md shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            {isLoading ? (
-              <>
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                <span>Searching & Scoring...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Find Matched Jobs</span>
-              </>
-            )}
-          </button>
-        </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_auto] xl:items-end">
+        <Input
+          id="suggest-location"
+          label="Location (optional)"
+          type="text"
+          placeholder="e.g. Remote, New York, NY"
+          maxLength={100}
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+        />
+        <Input
+          id="suggest-seniority"
+          label="Seniority (optional)"
+          type="text"
+          placeholder="e.g. Senior, Lead, Mid-Level"
+          maxLength={50}
+          value={seniority}
+          onChange={(e) => setSeniority(e.target.value)}
+        />
+        <Button
+          className="sm:col-span-2 sm:justify-self-start xl:col-span-1"
+          data-testid="fetch-suggestions-btn"
+          onClick={fetchSuggestions}
+          disabled={isMeterBlocked}
+          isLoading={isLoading}
+          loadingText="Searching & Scoring..."
+        >
+          Find Matched Jobs
+        </Button>
       </div>
 
-      {/* Error / Quota Notice */}
       {error && (
-        <div
+        <Notice
+          tone={isQuotaExceeded ? 'warn' : 'error'}
           role="alert"
           data-testid="suggestions-error-banner"
-          className={`p-3 rounded-md text-xs flex items-start gap-2 border ${
-            isQuotaExceeded
-              ? 'bg-amber-50 text-amber-900 border-amber-200'
-              : 'bg-red-50 text-red-900 border-red-200'
-          }`}
+          title={isQuotaExceeded ? 'Quota Exceeded' : 'Request Error'}
+          className="mt-4"
         >
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
-          <div className="flex-1 space-y-1">
-            <p className="font-semibold">{isQuotaExceeded ? 'Quota Exceeded' : 'Request Error'}</p>
-            <p>{error}</p>
-            {!isQuotaExceeded && (
-              <button
-                type="button"
-                onClick={fetchSuggestions}
-                className="mt-1 inline-flex items-center gap-1 font-semibold underline hover:no-underline"
-              >
-                <RefreshCw className="h-3 w-3" />
-                Retry Search
-              </button>
-            )}
-          </div>
-        </div>
+          <span className="block">{error}</span>
+          {!isQuotaExceeded && (
+            <button type="button" onClick={fetchSuggestions} className="text-link focus-ring min-h-[44px]">
+              Retry Search
+            </button>
+          )}
+        </Notice>
       )}
 
-      {/* Sample Data Banner */}
       {suggestionsData && suggestionsData.isSample && (
-        <div
+        <Notice
           data-testid="sample-data-badge-banner"
-          className="p-3 bg-slate-50 border border-slate-200 rounded-md flex items-start gap-2 text-xs text-slate-700"
+          className="mt-4"
+          title={
+            <>
+              <span data-testid="sample-data-badge">Sample data</span>: <span>Demonstration Job Listings</span>
+            </>
+          }
         >
-          <Info className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <div className="flex items-center gap-2">
-              <span
-                data-testid="sample-data-badge"
-                className="font-bold uppercase tracking-wider text-[10px] px-2 py-0.5 rounded bg-slate-200 text-slate-800"
-              >
-                Sample data
-              </span>
-              <span className="font-semibold text-foreground">Demonstration Job Listings</span>
-            </div>
-            <p className="mt-1 text-muted-foreground text-[11px]">
-              These are synthetic demo job listings formatted from ATS fixtures because live external
-              scraping credentials are not active. All scoring runs through the real Phase 3 ML matching engine.
-            </p>
-          </div>
-        </div>
+          These are synthetic demo job listings formatted from ATS fixtures, not real openings, because the live job
+          search is not connected. The scores are real: they come from the same matching engine.
+        </Notice>
       )}
 
-      {/* Empty State */}
       {suggestionsData && suggestionsData.suggestions.length === 0 && (
-        <div
-          data-testid="suggestions-empty-state"
-          className="text-center py-8 border border-dashed border-border rounded-lg p-6 space-y-2"
-        >
-          <Briefcase className="h-8 w-8 text-muted-foreground mx-auto" aria-hidden="true" />
-          <p className="text-sm font-semibold text-foreground">
-            {suggestionsData.message || 'No matching job suggestions found.'}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Try adjusting or removing your location and seniority filters to see more results.
-          </p>
+        <div data-testid="suggestions-empty-state" className="mt-5 border-t border-border pt-5">
+          <p className="font-bold">{suggestionsData.message || 'No matching job suggestions found.'}</p>
+          <p className="mt-1 text-muted-foreground">Try removing the location or seniority to see more results.</p>
         </div>
       )}
 
-      {/* Results Grid */}
       {suggestionsData && suggestionsData.suggestions.length > 0 && (
-        <div
-          data-testid="suggestions-grid"
-          className="grid grid-cols-1 md:grid-cols-2 gap-4"
-        >
+        <div data-testid="suggestions-grid" className="mt-4 divide-y divide-border">
           {suggestionsData.suggestions.map((job, idx) => {
             const urlValidation = validateExternalUrl(job.sourceUrl);
 
@@ -261,101 +176,73 @@ export function JobSuggestionsList({
               <article
                 key={`${job.company}-${job.title}-${idx}`}
                 data-testid={`suggestion-card-${idx}`}
-                className="bg-white border border-border rounded-lg p-4 space-y-3 hover:border-slate-300 transition-colors shadow-sm flex flex-col justify-between"
+                className="py-5 [overflow-wrap:anywhere] last:pb-0"
               >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h4 className="font-bold text-sm text-foreground line-clamp-1">
-                        {job.title}
-                      </h4>
-                      <p className="text-xs font-medium text-muted-foreground line-clamp-1">
-                        {job.company}
-                      </p>
-                    </div>
-
-                    {/* Exact Score Display - Never Rounded or Altered */}
-                    <div
-                      data-testid={`suggestion-score-${idx}`}
-                      className="shrink-0 text-xs font-mono font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
-                    >
-                      {job.matchScore}%
-                    </div>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h3 className="font-bold leading-snug">{job.title}</h3>
+                    <p className="text-sm text-muted-foreground">
+                      <span>{job.company}</span>
+                      {job.location && (
+                        <>
+                          , <span>{job.location}</span>
+                        </>
+                      )}
+                    </p>
                   </div>
-
-                  {job.location && (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span className="line-clamp-1">{job.location}</span>
-                    </div>
-                  )}
-
-                  {/* Matched Skills */}
-                  {job.matchedSkills && job.matchedSkills.length > 0 && (
-                    <div className="space-y-1">
-                      <span className="text-[11px] font-semibold text-emerald-800 block">
-                        Matched Skills:
-                      </span>
-                      <div className="flex flex-wrap gap-1">
-                        {job.matchedSkills.map((skill) => (
-                          <span
-                            key={skill}
-                            className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Missing Skills */}
-                  {job.missingSkills && job.missingSkills.length > 0 && (
-                    <div className="space-y-1">
-                      <span className="text-[11px] font-semibold text-slate-600 block">
-                        Missing Skills:
-                      </span>
-                      <div className="flex flex-wrap gap-1">
-                        {job.missingSkills.map((skill) => (
-                          <span
-                            key={skill}
-                            className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200"
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  {/* Exact score, never rounded or altered */}
+                  <div
+                    data-testid={`suggestion-score-${idx}`}
+                    className="shrink-0 text-xl font-extrabold tracking-tight"
+                  >
+                    {job.matchScore}%
+                  </div>
                 </div>
 
-                {/* Footer with Validated External Link and Timestamp */}
-                <div className="border-t border-border pt-3 mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <div className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{new Date(job.fetchedAt).toLocaleDateString()}</span>
-                  </div>
+                {((job.matchedSkills?.length ?? 0) > 0 || (job.missingSkills?.length ?? 0) > 0) && (
+                  <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
+                    {job.matchedSkills?.length > 0 && <Skills label="You have" skills={job.matchedSkills} tone="shown" />}
+                    {job.missingSkills?.length > 0 && <Skills label="Missing" skills={job.missingSkills} tone="plain" />}
+                  </dl>
+                )}
 
+                <p className="mt-2 flex flex-wrap items-center justify-between gap-x-4 text-sm text-muted-foreground">
+                  <span>Found {new Date(job.fetchedAt).toLocaleDateString()}</span>
                   {urlValidation.isValid ? (
                     <a
                       href={urlValidation.safeUrl}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
                       data-testid={`suggestion-link-${idx}`}
-                      className="inline-flex items-center gap-1 font-medium text-primary hover:text-[hsl(var(--primary-hover))] underline hover:no-underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded"
+                      className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded font-semibold text-primary underline-offset-4 hover:underline"
                     >
                       <span>{urlValidation.hostname}</span>
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
                     </a>
                   ) : (
-                    <span className="text-slate-400 italic">No verified URL</span>
+                    <span>No verified URL</span>
                   )}
-                </div>
+                </p>
               </article>
             );
           })}
         </div>
       )}
     </section>
+  );
+}
+
+function Skills({ label, skills, tone }: { label: string; skills: string[]; tone: 'shown' | 'plain' }) {
+  return (
+    <>
+      <dt className="pt-0.5 font-semibold">{label}</dt>
+      <dd className="flex flex-wrap gap-1.5">
+        {skills.map((skill) => (
+          <span key={skill} className={`chip ${tone === 'shown' ? 'chip-shown' : 'chip-plain'}`}>
+            {skill}
+          </span>
+        ))}
+      </dd>
+    </>
   );
 }

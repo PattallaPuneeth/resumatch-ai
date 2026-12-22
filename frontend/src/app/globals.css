@@ -2,146 +2,336 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * "Two inks" design system.
+ * Every match is read twice. The strict reader is the sky ink, the non-strict reader is the lemon
+ * ink, and where the two overlap (they agree) the page turns green. Green is therefore the brand,
+ * the "selected" colour and the "shown in your resume" colour. Sky and lemon are never decoration.
+ */
 @layer base {
   :root {
-    /* Light theme: white base, warm stone neutrals, fresh green primary, soft orange accent.
-       Text pairs meet WCAG AA: foreground 15:1, muted-foreground 5.9:1, primary 5.0:1 on white. */
-    --background: 0 0% 100%;
-    --foreground: 24 10% 12%;
+    color-scheme: light;
+
+    --background: 150 22% 96.5%;
+    --foreground: 158 32% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 24 10% 12%;
-
+    --card-foreground: 158 32% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 24 10% 12%;
+    --popover-foreground: 158 32% 10%;
 
-    /* green-700 */
-    --primary: 142 72% 29%;
+    /* 7.3:1 on white */
+    --primary: 154 80% 20%;
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 143 64% 24%;
+    --primary-hover: 156 84% 14%;
 
-    /* warm off-white for alternating sections */
-    --secondary: 40 33% 97%;
-    --secondary-foreground: 24 10% 12%;
+    --secondary: 150 20% 94%;
+    --secondary-foreground: 158 32% 10%;
+    --muted: 150 16% 91%;
+    /* 6.6:1 on white, 6:1 on the page */
+    --muted-foreground: 156 10% 34%;
 
-    --muted: 40 25% 96%;
-    --muted-foreground: 25 6% 38%;
+    /* Selected and "shown" */
+    --accent: 95 60% 90%;
+    --accent-foreground: 154 80% 16%;
 
-    /* soft green surface */
-    --accent: 141 79% 95%;
-    --accent-foreground: 142 72% 25%;
+    /* The two reader inks and their overprint */
+    --strict: 197 100% 81%;
+    --strict-soft: 198 100% 94%;
+    --lenient: 57 90% 70%;
+    --lenient-soft: 57 88% 90%;
+    --agree: 94 57% 63%;
 
-    /* soft orange: highlights and "missing" */
-    --highlight: 33 100% 96%;
-    --highlight-foreground: 21 90% 38%;
-    --highlight-strong: 25 95% 53%;
+    /* Needs attention */
+    --highlight: 36 100% 92%;
+    --highlight-foreground: 24 92% 25%;
+    --highlight-strong: 27 92% 48%;
 
-    --destructive: 0 72% 45%;
+    --destructive: 6 74% 40%;
     --destructive-foreground: 0 0% 100%;
+    --destructive-soft: 8 100% 95.5%;
 
-    --border: 30 12% 89%;
-    --input: 30 12% 85%;
-    --ring: 142 72% 29%;
+    --border: 150 13% 86%;
+    /* 3.3:1 on white, so a field edge is visible by itself */
+    --input: 154 8% 55%;
+    --ring: 154 80% 20%;
 
     --radius: 0.75rem;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --header-h: 3.5rem;
+    --tabbar-h: 0px;
   }
 
-}
+  @media (min-width: 768px) {
+    :root {
+      --header-h: 4rem;
+    }
+  }
 
-
-@layer base {
   * {
     @apply border-border;
   }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--header-h) + 4.5rem);
+    scrollbar-color: hsl(var(--input)) transparent;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "rlig" 1, "calt" 1;
-    font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.55;
   }
+
+  ::selection {
+    background: hsl(var(--agree));
+    color: hsl(var(--foreground));
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  /* One face, two widths: headings use the wide cut */
   .font-display {
-    font-family: var(--font-display), Georgia, "Times New Roman", serif;
-    font-optical-sizing: auto;
+    font-stretch: 112%;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+  }
+
+  mark {
+    background: hsl(var(--agree) / 0.55);
+    color: inherit;
+    border-radius: 3px;
+    padding: 0.05em 0.2em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  a,
+  button,
+  summary,
+  label,
+  [role='button'],
+  [role='radio'] {
+    touch-action: manipulation;
+  }
+  button,
+  summary,
+  [role='button'],
+  [role='radio'] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* iOS zooms the page into any field under 16px */
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@layer components {
+  .focus-ring {
+    @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
+
+  .panel {
+    @apply rounded-2xl border border-border bg-card;
+  }
+  .panel-pad {
+    @apply p-4 sm:p-6;
+  }
+  .panel-title {
+    @apply text-lg font-bold leading-snug tracking-tight text-foreground;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-semibold text-foreground;
+  }
+  .field {
+    @apply w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-[0.9375rem] text-foreground transition-[border-color,box-shadow] duration-150;
+    min-height: 44px;
+  }
+  .field::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 0.9;
+  }
+  .field:focus,
+  .field-shell:focus-within {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px hsl(var(--agree) / 0.6);
+  }
+  .field:disabled {
+    @apply cursor-not-allowed bg-secondary opacity-70;
+  }
+  select.field {
+    appearance: none;
+    padding-right: 2.5rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23123024' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+
+  .chip {
+    @apply inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-sm font-medium;
+    overflow-wrap: anywhere;
+  }
+  .chip-shown {
+    @apply bg-accent text-accent-foreground;
+  }
+  .chip-missing {
+    background: hsl(var(--destructive-soft));
+    color: hsl(var(--destructive));
+  }
+  .chip-warn {
+    @apply bg-highlight text-highlight-foreground;
+  }
+  .chip-plain {
+    @apply bg-secondary text-muted-foreground;
+  }
+
+  /* Messages: colour plus icon plus words, never colour alone */
+  .notice {
+    @apply flex items-start gap-3 rounded-xl p-3.5 text-sm leading-relaxed;
+  }
+  .notice-error {
+    background: hsl(var(--destructive-soft));
+    color: hsl(6 74% 28%);
+  }
+  .notice-warn {
+    @apply bg-highlight text-highlight-foreground;
+  }
+  .notice-ok {
+    @apply bg-accent text-accent-foreground;
+  }
+  .notice-info {
+    background: hsl(var(--strict-soft));
+    color: hsl(200 60% 16%);
+  }
+
+  .text-link {
+    @apply font-semibold text-primary underline decoration-2 underline-offset-4;
+    text-decoration-color: hsl(var(--agree));
+    border-radius: 3px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .text-link:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-muted motion-reduce:animate-none;
+  }
+
+  /* Native disclosure without the default triangle */
+  .disclosure > summary {
+    @apply flex cursor-pointer list-none items-center justify-between gap-3;
+    min-height: 44px;
+  }
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure > summary .disclosure-icon {
+    transition: transform 200ms var(--ease-out);
+  }
+  .disclosure[open] > summary .disclosure-icon {
+    transform: rotate(45deg);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
 @layer utilities {
   .page-enter {
-    animation: pageFadeSlide 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: pageFade 180ms ease-out;
   }
-
-  .stagger-item {
-    animation: itemEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  .rise-in {
+    animation: riseIn 320ms var(--ease-out);
   }
-  .stagger-item:nth-child(1) { animation-delay: 0ms; }
-  .stagger-item:nth-child(2) { animation-delay: 40ms; }
-  .stagger-item:nth-child(3) { animation-delay: 80ms; }
-  .stagger-item:nth-child(4) { animation-delay: 120ms; }
-  .stagger-item:nth-child(5) { animation-delay: 160ms; }
-  .stagger-item:nth-child(6) { animation-delay: 200ms; }
-
-  .animate-float {
-    animation: subtleFloat 3s ease-in-out infinite;
+  .dialog-backdrop {
+    animation: pageFade 160ms ease-out;
   }
-
-  .mobile-menu-enter {
-    animation: mobileMenuSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  .dialog-sheet {
+    animation: sheetUp 280ms var(--ease-out);
   }
-
-  .reveal-stagger {
-    animation: revealFade 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  .pulse-dot {
+    animation: pulseDot 1.4s ease-in-out infinite;
+  }
+  .progress-sweep {
+    animation: sweep 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+  /* The two readings slide over each other once, when the result arrives */
+  .ink-from-left {
+    animation: inkLeft 700ms var(--ease-out);
+  }
+  .ink-from-right {
+    animation: inkRight 700ms var(--ease-out);
   }
 }
 
-@keyframes pageFadeSlide {
+@keyframes pageFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes riseIn {
   from {
     opacity: 0;
     transform: translateY(8px);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
-
-@keyframes itemEnter {
+@keyframes sheetUp {
   from {
     opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(24px);
   }
 }
-
-@keyframes subtleFloat {
-  0%, 100% {
-    transform: translateY(0px);
-  }
+@keyframes pulseDot {
   50% {
-    transform: translateY(-4px);
+    opacity: 0.3;
   }
 }
-
-@keyframes mobileMenuSlide {
+@keyframes sweep {
   from {
-    opacity: 0;
-    transform: translateY(-8px);
+    transform: translateX(-100%);
   }
   to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateX(300%);
   }
 }
-
-@keyframes revealFade {
+@keyframes inkLeft {
   from {
-    opacity: 0;
-    transform: scale(0.98);
+    transform: translateX(-12%);
   }
-  to {
-    opacity: 1;
-    transform: scale(1);
+}
+@keyframes inkRight {
+  from {
+    transform: translateX(12%);
   }
 }
 
@@ -154,12 +344,71 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .page-enter,
-  .stagger-item,
-  .animate-float,
-  .mobile-menu-enter,
-  .reveal-stagger {
-    animation: none !important;
-    transform: none !important;
+}
+
+/* Landing hero: two fields of ink that slide over each other. Stacked on phones, side by side on laptops. */
+.hero-ink {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: multiply;
+  transition: clip-path 750ms var(--ease-out);
+}
+.hero-ink-strict {
+  clip-path: inset(0 0 36% 0);
+}
+.hero-ink-strict[data-reader='strict'] {
+  clip-path: inset(0 0 7% 0);
+}
+.hero-ink-strict[data-reader='lenient'] {
+  clip-path: inset(0 0 88% 0);
+}
+.hero-ink-lenient {
+  clip-path: inset(52% 0 0 0);
+}
+.hero-ink-lenient[data-reader='strict'] {
+  clip-path: inset(86% 0 0 0);
+}
+.hero-ink-lenient[data-reader='lenient'] {
+  clip-path: inset(7% 0 0 0);
+}
+@media (min-width: 1024px) {
+  .hero-ink-strict {
+    clip-path: inset(0 23% 0 0);
   }
+  .hero-ink-strict[data-reader='strict'] {
+    clip-path: inset(0 6% 0 0);
+  }
+  .hero-ink-strict[data-reader='lenient'] {
+    clip-path: inset(0 88% 0 0);
+  }
+  .hero-ink-lenient {
+    clip-path: inset(0 0 0 60%);
+  }
+  .hero-ink-lenient[data-reader='strict'] {
+    clip-path: inset(0 0 0 86%);
+  }
+  .hero-ink-lenient[data-reader='lenient'] {
+    clip-path: inset(0 0 0 6%);
+  }
+}
+
+/* Wording that depends on the input: there is nothing to drag with a thumb */
+.pointer-coarse-only {
+  display: none;
+}
+@media (pointer: coarse) {
+  .pointer-coarse-only {
+    display: inline;
+  }
+  .pointer-fine-only {
+    display: none;
+  }
+}
+
+/* Sections the jump bar on a results page scrolls to: clear the header and the bar itself */
+.jump-target {
+  scroll-margin-top: calc(var(--header-h) + 4.5rem);
+}
+.results-region {
+  scroll-margin-top: calc(var(--header-h) + 0.5rem);
 }

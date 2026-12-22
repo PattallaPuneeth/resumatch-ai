@@ -1,205 +1,163 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/lib/authContext';
-import { LayoutDashboard, User, LogOut, LogIn, UserPlus, Sparkles, Menu, X, BookOpen } from 'lucide-react';
+import { LayoutDashboard, User, LogOut, ScanText, BookOpen } from 'lucide-react';
+import { LogoMark } from '@/components/ui/Logo';
+import { buttonClass } from '@/components/ui/buttonClass';
 
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-  { href: '/analyze', label: 'Analyze', Icon: Sparkles },
+  { href: '/analyze', label: 'Analyze', Icon: ScanText },
+  { href: '/rules', label: 'Guidelines', Icon: BookOpen },
   { href: '/account', label: 'Account', Icon: User },
-  { href: '/rules', label: 'Rules', Icon: BookOpen },
 ];
 
-const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2';
+/** What a visitor sees before signing in */
+const SITE_LINKS = [
+  { href: '/#how-it-works', label: 'How it works' },
+  { href: '/rules', label: 'Guidelines' },
+  { href: '/#faq', label: 'Questions' },
+];
 
+const SPRING = { type: 'spring', stiffness: 520, damping: 42 } as const;
+
+/** Top bar everywhere. On phones a signed-in user moves between screens with the bottom tab bar. */
 export function Navbar() {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
 
+  // The footer reserves this height so the tab bar never covers page content
+  useEffect(() => {
+    const root = document.documentElement;
+    const query = window.matchMedia('(max-width: 767px)');
+    const apply = () => root.style.setProperty('--tabbar-h', isAuthenticated && query.matches ? '4rem' : '0px');
+    apply();
+    query.addEventListener('change', apply);
+    return () => query.removeEventListener('change', apply);
+  }, [isAuthenticated]);
+
   const handleLogout = async () => {
-    setMobileMenuOpen(false);
     await logout();
     router.push('/login');
   };
 
-  const isActive = (path: string) => pathname === path;
-
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border bg-white/90 backdrop-blur-md">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-8">
-          <Link
-            href="/"
-            onClick={() => setMobileMenuOpen(false)}
-            className={`flex items-center gap-2 rounded-md px-1 min-h-[44px] ${focusRing}`}
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-white">
-              R
-            </span>
-            <span className="font-display text-lg font-semibold tracking-tight text-foreground">
-              ResuMatch
-              <span className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-highlight-strong align-baseline" aria-hidden="true" />
-            </span>
-          </Link>
+    <>
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-background pt-[env(safe-area-inset-top,0px)]">
+        <div className="mx-auto flex h-[var(--header-h)] w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-8">
+            <Link href="/" className="focus-ring flex min-h-[44px] items-center gap-2 rounded-lg">
+              <LogoMark />
+              <span className="font-display text-lg sm:text-xl">ResuMatch</span>
+            </Link>
 
-          {isAuthenticated && (
-            <nav className="hidden sm:flex items-center gap-1 text-sm" aria-label="Main Navigation">
-              {NAV_LINKS.map(({ href, label, Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={isActive(href) ? 'page' : undefined}
-                  className={`relative flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-md transition-colors ${focusRing} ${
-                    isActive(href) ? 'text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  {label}
-                  {isActive(href) && (
-                    <motion.span
-                      layoutId="nav-underline"
-                      className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-primary"
-                      transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-                      aria-hidden="true"
-                    />
-                  )}
+            {isAuthenticated && (
+              <nav className="hidden items-center gap-1 md:flex" aria-label="Main Navigation">
+                {NAV_LINKS.map(({ href, label }) => {
+                  const active = pathname === href;
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      aria-current={active ? 'page' : undefined}
+                      className={`focus-ring relative flex min-h-[44px] items-center rounded-lg px-3 text-[0.9375rem] transition-colors ${
+                        active ? 'font-bold text-foreground' : 'font-medium text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="nav-ink"
+                          className="absolute inset-x-1.5 bottom-[9px] h-2.5 rounded-sm bg-agree"
+                          transition={SPRING}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative">{label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 sm:gap-2">
+            {!isLoading && !isAuthenticated && (
+              <nav aria-label="Site" className="hidden items-center md:flex">
+                {SITE_LINKS.map(({ href, label }) => (
+                  <Link key={href} href={href} className={buttonClass('ghost', 'sm')}>
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            {/* While the session check runs, show nothing rather than a misleading "Log in" */}
+            {isLoading ? (
+              <span aria-hidden="true" className="inline-block h-11 w-40" />
+            ) : isAuthenticated ? (
+              <>
+                <span className="hidden max-w-[14rem] truncate text-sm font-medium text-muted-foreground lg:inline">
+                  {user?.username}
+                </span>
+                <button type="button" onClick={handleLogout} className={buttonClass('ghost', 'sm', 'max-[359px]:px-2')}>
+                  <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
+                  <span>Log out</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className={buttonClass('ghost', 'sm', 'max-[359px]:px-2')}>
+                  Log in
                 </Link>
-              ))}
-            </nav>
-          )}
-        </div>
-
-        {/* Desktop actions */}
-        <div className="hidden sm:flex items-center gap-2">
-          {/* While the session check runs, show nothing rather than a misleading "Log in" */}
-          {isLoading ? (
-            <span aria-hidden="true" className="inline-block h-11 w-40" />
-          ) : isAuthenticated ? (
-            <>
-              <span className="hidden md:inline-block text-xs font-medium px-2.5 py-1 rounded-full bg-secondary text-foreground border border-border">
-                {user?.username}
-              </span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className={`flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-md text-muted-foreground hover:text-destructive hover:bg-red-50 transition-colors min-h-[44px] ${focusRing}`}
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>Log out</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <Link
-                href="/rules"
-                className={`flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-md text-foreground hover:bg-secondary transition-colors min-h-[44px] ${focusRing}`}
-              >
-                <BookOpen className="h-4 w-4" aria-hidden="true" />
-                Rules
-              </Link>
-              <Link
-                href="/login"
-                className={`flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-md text-foreground hover:bg-secondary transition-colors min-h-[44px] ${focusRing}`}
-              >
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                Log in
-              </Link>
-              <Link
-                href="/signup"
-                className={`flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-md bg-primary text-white hover:bg-primary-hover transition-colors min-h-[44px] ${focusRing}`}
-              >
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                Sign up
-              </Link>
-            </>
-          )}
-        </div>
-
-        {/* Mobile menu button */}
-        <div className="flex sm:hidden items-center">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-expanded={mobileMenuOpen}
-            aria-controls="mobile-menu"
-            aria-label="Toggle navigation menu"
-            className={`p-2.5 rounded-lg text-foreground hover:bg-secondary min-h-[44px] min-w-[44px] flex items-center justify-center ${focusRing}`}
-          >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
-        </div>
-      </div>
-
-      {mobileMenuOpen && (
-        <div id="mobile-menu" className="sm:hidden border-b border-border bg-white px-4 pt-2 pb-6 space-y-3 mobile-menu-enter shadow-sm">
-          {/* While the session check runs, show nothing rather than a misleading "Log in" */}
-          {isLoading ? (
-            <span aria-hidden="true" className="inline-block h-11 w-40" />
-          ) : isAuthenticated ? (
-            <nav className="flex flex-col space-y-1" aria-label="Mobile Navigation">
-              <div className="px-3 py-2 text-xs text-muted-foreground bg-secondary rounded-md mb-2">
-                Signed in as <span className="font-semibold text-foreground">{user?.username}</span>
-              </div>
-              {NAV_LINKS.map(({ href, label, Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-current={isActive(href) ? 'page' : undefined}
-                  className={`flex items-center gap-2 px-3 py-3 rounded-lg text-sm min-h-[44px] ${
-                    isActive(href) ? 'bg-accent text-accent-foreground font-semibold' : 'text-foreground hover:bg-secondary'
-                  }`}
-                >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                  {label}
+                <Link href="/signup" className={buttonClass('primary', 'sm', 'sm:px-4')}>
+                  Sign up
                 </Link>
-              ))}
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full flex items-center gap-2 px-3 py-3 rounded-lg text-sm font-medium text-destructive hover:bg-red-50 text-left min-h-[44px]"
-              >
-                <LogOut className="h-5 w-5" aria-hidden="true" />
-                Log out
-              </button>
-            </nav>
-          ) : (
-            <div className="flex flex-col space-y-2 pt-2">
-              <Link
-                href="/rules"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold border border-border text-foreground hover:bg-secondary min-h-[44px]"
-              >
-                <BookOpen className="h-5 w-5" aria-hidden="true" />
-                Rules
-              </Link>
-              <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold border border-border text-foreground hover:bg-secondary min-h-[44px]"
-              >
-                <LogIn className="h-5 w-5" aria-hidden="true" />
-                Log in
-              </Link>
-              <Link
-                href="/signup"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold bg-primary text-white hover:bg-primary-hover min-h-[44px]"
-              >
-                <UserPlus className="h-5 w-5" aria-hidden="true" />
-                Sign up
-              </Link>
-            </div>
-          )}
+              </>
+            )}
+          </div>
         </div>
+      </header>
+
+      {isAuthenticated && (
+        <nav
+          aria-label="Mobile Navigation"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+        >
+          <ul className="mx-auto grid h-16 max-w-md grid-cols-4">
+            {NAV_LINKS.map(({ href, label, Icon }) => {
+              const active = pathname === href;
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={active ? 'page' : undefined}
+                    className={`focus-ring flex h-full select-none flex-col items-center justify-center gap-0.5 rounded-lg text-xs transition-transform duration-100 active:scale-95 ${
+                      active ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'
+                    }`}
+                  >
+                    <span className="relative flex h-7 w-14 items-center justify-center">
+                      {active && (
+                        <motion.span
+                          layoutId="tab-ink"
+                          className="absolute inset-0 rounded-full bg-agree"
+                          transition={SPRING}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <Icon className="relative h-5 w-5" aria-hidden="true" />
+                    </span>
+                    {label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
       )}
-    </header>
+    </>
   );
 }

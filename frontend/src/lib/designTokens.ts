@@ -13,47 +13,47 @@ export const designTokens = {
   colors: {
     // Surfaces
     surfaceBase: '#ffffff',
-    surfaceSubtle: '#f8fafc',
-    surfaceMuted: '#f1f5f9',
-    surfaceDark: '#090d16',
+    surfaceSubtle: '#f4f8f6',
+    surfaceMuted: '#edf3f0',
+    surfaceDark: '#112d21',
     surfaceElevated: '#ffffff',
 
     // Inks / Text
-    inkPrimary: '#090d16',    // Deep slate-950 (19.8:1 on white)
-    inkSecondary: '#334155',  // Slate-700 (9.4:1 on white)
-    inkMuted: '#475569',      // Slate-600 (7.0:1 on white)
-    inkOnDark: '#f8fafc',     // Slate-50 on surfaceDark (19.1:1)
+    inkPrimary: '#11221c',
+    inkSecondary: '#384d44',
+    inkMuted: '#4e5f58',
+    inkOnDark: '#f4f8f6',
 
     // Brand Accent (Deep Green)
-    brandText: '#166534',     // Emerald-800 (6.5:1 on white)
-    brandUi: '#15803d',       // Emerald-700 (4.64:1 on white)
-    brandBg: '#f0fdf4',       // Emerald-50
-    brandBorder: '#bbf7d0',   // Emerald-200
+    brandText: '#0a5c38',
+    brandUi: '#0a5c38',
+    brandBg: '#e3f5d6',
+    brandBorder: '#99d66b',
 
     // Semantic - Danger / Error / Deletion
-    dangerText: '#991b1b',    // Red-800 (8.6:1 on white)
-    dangerUi: '#b91c1c',      // Red-700 (7.2:1 on white)
-    dangerBg: '#fef2f2',      // Red-50
-    dangerBorder: '#fecaca',  // Red-200
+    dangerText: '#7c1d13',
+    dangerUi: '#b12a1b',
+    dangerBg: '#ffebe8',
+    dangerBorder: '#f7c2ba',
 
     // Semantic - Warning
-    warningText: '#92400e',   // Amber-800 (6.3:1 on white)
-    warningUi: '#b45309',     // Amber-700 (4.8:1 on white)
-    warningBg: '#fffbeb',     // Amber-50
-    warningBorder: '#fde68a', // Amber-200
+    warningText: '#7a3405',
+    warningUi: '#c45d08',
+    warningBg: '#ffefd6',
+    warningBorder: '#f9cb86',
 
     // Semantic - Info / Neutral
-    infoText: '#1e40af',      // Blue-800 (7.8:1 on white)
-    infoBg: '#eff6ff',        // Blue-50
-    infoBorder: '#bfdbfe',    // Blue-200
+    infoText: '#0b4765',
+    infoBg: '#e0f6ff',
+    infoBorder: '#9ee4ff',
 
     // Borders & Dividers
-    borderSubtle: '#e2e8f0',  // Slate-200 (decorative)
-    borderUi: '#64748b',      // Slate-500 (4.77:1 UI component contrast on white, >= 3:1)
-    borderDark: '#334155',    // Slate-700
+    borderSubtle: '#d7e0db',
+    borderUi: '#6c7f77',
+    borderDark: '#3d5c50',
 
     // Focus Ring
-    focusRing: '#16a34a',     // Green-600
+    focusRing: '#0a5c38',
   },
 
   typography: {

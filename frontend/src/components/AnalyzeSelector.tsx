@@ -1,18 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import Link from 'next/link';
 import { ResumeSummary, UserUsageResponse } from '@/lib/apiClient';
-import {
-  FileText,
-  Briefcase,
-  History,
-  PlusCircle,
-  AlertCircle,
-  Sparkles,
-  Award,
-  ChevronRight,
-  Layers,
-} from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { buttonClass } from '@/components/ui/buttonClass';
+import { Input } from '@/components/ui/Input';
+import { Notice } from '@/components/ui/Notice';
 import { SkillChipsInput, addSkills } from './SkillChipsInput';
 
 export interface JDInputData {
@@ -146,36 +141,29 @@ export function AnalyzeSelector({
     setValidationError(null);
   };
 
+  const quota = typeof remainingAnalyses === 'number' ? `${remainingAnalyses} remaining` : remainingAnalyses;
+  const ready = Boolean(selectedResumeId && isResumeParsed);
+  const cost = <p className="text-sm text-muted-foreground">Uses 1 of your monthly analyses.</p>;
+
   return (
-    <div
-      data-testid="analyze-selector-container"
-      className={`bg-white rounded-lg border border-border p-6 shadow-sm space-y-6 ${className}`}
-    >
-      {/* 1. Step 1: Resume Selection */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <label
-            htmlFor="resume-select"
-            className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
-          >
-            Step 1: Choose Resume
+    <div data-testid="analyze-selector-container" className={`panel panel-pad ${className}`}>
+      <div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <label htmlFor="resume-select" className="field-label !text-base">
+            Resume
           </label>
-          <span
-            data-testid="analyses-quota-indicator"
-            className="text-xs px-2.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium border border-slate-200"
-          >
-            Analyses Quota:{' '}
-            <span className="font-semibold text-foreground">
-              {typeof remainingAnalyses === 'number'
-                ? `${remainingAnalyses} remaining`
-                : remainingAnalyses}
-            </span>
+          <span data-testid="analyses-quota-indicator" className="mb-1.5 text-sm text-muted-foreground">
+            Analyses: <span className="font-semibold text-foreground">{quota}</span>
           </span>
         </div>
 
         {resumes.length === 0 ? (
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-md text-xs text-muted-foreground text-center">
-            No resumes uploaded yet. Please upload a resume first to begin analysis.
+          <div className="rounded-2xl bg-accent p-5">
+            <p className="font-bold">No resumes uploaded yet.</p>
+            <p className="mt-1">Please upload a resume first to begin analysis.</p>
+            <Link href="/dashboard" className={buttonClass('primary', 'md', 'mt-4')}>
+              Upload a resume
+            </Link>
           </div>
         ) : (
           <select
@@ -183,324 +171,267 @@ export function AnalyzeSelector({
             data-testid="resume-select-dropdown"
             value={selectedResumeId || ''}
             onChange={(e) => onSelectResume(e.target.value)}
-            className="w-full text-xs font-medium px-3.5 py-2.5 bg-white border border-slate-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="field font-medium"
           >
             <option value="" disabled>
               Select a parsed resume...
             </option>
-            {resumes.map((r) => {
-              const isParsed = r.status === 'PARSED';
-              return (
-                <option
-                  key={r.id}
-                  value={r.id}
-                  disabled={!isParsed}
-                >
-                  {r.originalFilename} — [{r.status}]
-                  {!isParsed ? ' (Processing incomplete)' : ''}
-                </option>
-              );
-            })}
+            {resumes.map((r) => (
+              <option key={r.id} value={r.id} disabled={r.status !== 'PARSED'}>
+                {r.originalFilename}
+                {r.status !== 'PARSED' ? ` (${r.status}, not ready)` : ''}
+              </option>
+            ))}
           </select>
         )}
 
         {selectedResume && !isResumeParsed && (
-          <div
-            role="alert"
-            data-testid="resume-not-parsed-alert"
-            className="p-3 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-900 flex items-start gap-2"
-          >
-            <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-            <span>
-              This resume is currently in <strong>{selectedResume.status}</strong> status. Only
-              PARSED resumes can be analyzed.
-            </span>
-          </div>
+          <Notice tone="warn" role="alert" data-testid="resume-not-parsed-alert" className="mt-3">
+            This resume is currently in <strong>{selectedResume.status}</strong> status. Only PARSED resumes can be
+            analyzed.
+          </Notice>
         )}
       </div>
 
-      {/* 2. Step 2: Choose Mode */}
-      {selectedResumeId && isResumeParsed && (
-        <div className="space-y-4 pt-2 border-t border-border">
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Step 2: Select Analysis Mode
-          </label>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Analysis Mode">
-            {/* Mode A Pill */}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selectedMode === 'A'}
-              data-testid="mode-a-btn"
-              onClick={() => onSelectMode('A')}
-              className={`p-4 rounded-lg border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                selectedMode === 'A'
-                  ? 'border-primary bg-emerald-50/50 shadow-xs ring-1 ring-primary'
-                  : 'border-border bg-white hover:border-slate-300'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <FileText
-                  className={`h-4 w-4 ${selectedMode === 'A' ? 'text-primary' : 'text-muted-foreground'}`}
-                  aria-hidden="true"
-                />
-                <span className="font-bold text-sm text-foreground">Mode A: Resume Only</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
-                How an applicant tracking system reads your resume: formatting problems, weak spots
-                in the content, and roles that fit your experience.
-              </p>
-            </button>
-
-            {/* Mode B Pill */}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selectedMode === 'B'}
-              data-testid="mode-b-btn"
-              onClick={() => onSelectMode('B')}
-              className={`p-4 rounded-lg border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                selectedMode === 'B'
-                  ? 'border-primary bg-emerald-50/50 shadow-xs ring-1 ring-primary'
-                  : 'border-border bg-white hover:border-slate-300'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Briefcase
-                  className={`h-4 w-4 ${selectedMode === 'B' ? 'text-primary' : 'text-muted-foreground'}`}
-                  aria-hidden="true"
-                />
-                <span className="font-bold text-sm text-foreground">
-                  Mode B: Resume + Job Description
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
-                Compare your resume with a job post: a match score, the skills you have and the ones
-                you are missing, and the parts of your resume that matched.
-              </p>
-            </button>
+      {ready && (
+        <div className="mt-6">
+          <p id="mode-label" className="field-label !text-base">
+            What to check
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-labelledby="mode-label">
+            <ModeOption
+              testId="mode-a-btn"
+              checked={selectedMode === 'A'}
+              onSelect={() => onSelectMode('A')}
+              title="Resume only"
+              text="Weak lines, layout problems, and roles that fit your experience."
+            />
+            <ModeOption
+              testId="mode-b-btn"
+              checked={selectedMode === 'B'}
+              onSelect={() => onSelectMode('B')}
+              title="Resume + job description"
+              text="Two readings of your match, what is missing, and what to fix first."
+            />
           </div>
         </div>
       )}
 
-      {/* 3. Mode A Action Form */}
-      {selectedResumeId && isResumeParsed && selectedMode === 'A' && (
-        <div className="pt-2 border-t border-border space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">
-              Consumes 1 unit of your <strong>analyses</strong> monthly meter.
-            </span>
-            <button
-              type="button"
-              data-testid="run-mode-a-btn"
-              onClick={onSubmitModeA}
-              disabled={isSubmitting || isAnalysesBlocked}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-[hsl(var(--primary-hover))] text-primary-foreground text-xs font-semibold rounded-md shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>{isSubmitting ? 'Analyzing Resume...' : 'Run Resume Analysis'}</span>
-            </button>
-          </div>
+      {ready && selectedMode === 'A' && (
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
+          <Button
+            size="lg"
+            data-testid="run-mode-a-btn"
+            onClick={onSubmitModeA}
+            disabled={isAnalysesBlocked}
+            isLoading={isSubmitting}
+            loadingText="Analyzing Resume..."
+          >
+            Run Resume Analysis
+          </Button>
+          {cost}
         </div>
       )}
 
-      {/* 4. Mode B JD Input Form & History */}
-      {selectedResumeId && isResumeParsed && selectedMode === 'B' && (
-        <div className="pt-2 border-t border-border space-y-6">
-          {/* Match History for this Resume */}
+      {ready && selectedMode === 'B' && (
+        <div className="mt-6 space-y-6">
           {historyMatches && historyMatches.length > 0 && (
-            <div data-testid="jd-history-section" className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                  <History className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  <span>Job Descriptions Matched with this Resume ({historyMatches.length})</span>
-                </div>
+            <div data-testid="jd-history-section">
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <p className="text-sm font-semibold">
+                  Job Descriptions Matched with this Resume ({historyMatches.length})
+                </p>
                 <button
                   type="button"
                   onClick={handleResetJD}
                   data-testid="add-another-jd-btn"
-                  className="text-xs font-semibold text-primary hover:text-[hsl(var(--primary-hover))] flex items-center gap-1 underline hover:no-underline"
+                  className="text-link focus-ring min-h-[44px] text-sm"
                 >
-                  <PlusCircle className="h-3 w-3" />
-                  <span>Add another JD</span>
+                  Add another JD
                 </button>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="no-scrollbar -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6">
                 {historyMatches.map((m, idx) => (
                   <button
                     key={`${m.jobId}-${idx}`}
                     type="button"
                     data-testid={`history-match-item-${idx}`}
                     onClick={() => onSelectHistoryMatch && onSelectHistoryMatch(m)}
-                    className="p-2.5 rounded-md border border-border bg-slate-50/60 hover:bg-slate-100 hover:border-slate-300 text-left transition-colors flex items-center justify-between"
+                    className="focus-ring w-60 shrink-0 snap-start rounded-xl bg-secondary p-3 text-left hover:bg-muted active:bg-muted"
                   >
-                    <div>
-                      <h4 className="font-semibold text-xs text-foreground line-clamp-1">{m.title}</h4>
-                      <p className="text-[11px] text-muted-foreground line-clamp-1">{m.company}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="font-mono font-bold text-xs text-primary">
-                        {m.matchScore === null ? 'No score' : `${m.matchScore}%`}
-                      </span>
-                      <span className="block text-[10px] text-muted-foreground">{m.date}</span>
-                    </div>
+                    <span className="block truncate font-bold">{m.title}</span>
+                    <span className="block truncate text-sm text-muted-foreground">{m.company}</span>
+                    <span className="mt-1 flex justify-between text-sm">
+                      <span className="font-semibold">{m.matchScore === null ? 'No score' : `${m.matchScore}%`}</span>
+                      <span className="text-muted-foreground">{m.date}</span>
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Paste JD Input Form */}
-          <form onSubmit={handleModeBSubmit} className="space-y-4" data-testid="jd-input-form">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="jd-title" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Job Title *
-                </label>
-                <input
-                  id="jd-title"
-                  type="text"
-                  required
-                  maxLength={200}
-                  placeholder="e.g. Senior Backend Engineer"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="jd-company" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Company Name *
-                </label>
-                <input
-                  id="jd-company"
-                  type="text"
-                  required
-                  maxLength={200}
-                  placeholder="e.g. Acme Corporation"
-                  value={company}
-                  onChange={(e) => setCompany(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                />
-              </div>
+          <form onSubmit={handleModeBSubmit} className="space-y-5" data-testid="jd-input-form">
+            <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+              <Input
+                id="jd-title"
+                label="Job Title *"
+                type="text"
+                required
+                maxLength={200}
+                enterKeyHint="next"
+                placeholder="e.g. Senior Backend Engineer"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <Input
+                id="jd-company"
+                label="Company Name *"
+                type="text"
+                required
+                maxLength={200}
+                enterKeyHint="next"
+                placeholder="e.g. Acme Corporation"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+              />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="jd-location" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Location (Optional)
-                </label>
-                <input
-                  id="jd-location"
-                  type="text"
-                  maxLength={200}
-                  placeholder="e.g. Remote / New York, NY"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="jd-job-type" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Job Type (Optional)
-                </label>
-                <input
-                  id="jd-job-type"
-                  type="text"
-                  maxLength={50}
-                  placeholder="e.g. Full-time, Contract"
-                  value={jobType}
-                  onChange={(e) => setJobType(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                />
-              </div>
-            </div>
-
-            {/* Raw Description Textarea with Live Counter */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <label htmlFor="jd-raw-description" className="block text-xs font-semibold text-slate-700">
+            <div>
+              <div className="flex items-baseline justify-between gap-3">
+                <label htmlFor="jd-raw-description" className="field-label">
                   Job Description Text *
                 </label>
-                <span
-                  data-testid="jd-char-counter"
-                  className={`text-[11px] font-mono ${
-                    rawDescription.length < 20 ? 'text-amber-700' : 'text-slate-500'
-                  }`}
-                >
+                <span data-testid="jd-char-counter" className="text-sm text-muted-foreground">
                   {rawDescription.length} chars (min 20)
                 </span>
               </div>
               <textarea
                 id="jd-raw-description"
-                rows={6}
+                rows={7}
                 required
-                placeholder="Paste the full job description text here (requirements, qualifications, responsibilities)..."
+                placeholder="Paste the whole job post: requirements, qualifications, responsibilities."
                 value={rawDescription}
                 onChange={(e) => setRawDescription(e.target.value)}
-                className="w-full text-xs px-3 py-2 border border-slate-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary font-mono leading-relaxed"
+                className="field resize-y leading-relaxed"
               />
             </div>
 
-            <div className="space-y-2">
-              <p className="text-[11px] text-muted-foreground">
-                Optional. Required skills drive the skill-coverage score; preferred skills count
-                half as much. Leave both empty to have them read from the description.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <SkillChipsInput
-                  id="jd-required-skills"
-                  label="Required Skills (Optional)"
-                  skills={requiredSkills}
-                  onChange={setRequiredSkills}
-                  onMove={moveToPreferred}
-                  moveLabel="Move to preferred"
-                  tone="required"
-                />
-                <SkillChipsInput
-                  id="jd-preferred-skills"
-                  label="Preferred Skills (Optional)"
-                  skills={preferredSkills}
-                  onChange={setPreferredSkills}
-                  onMove={moveToRequired}
-                  moveLabel="Move to required"
-                  tone="preferred"
-                />
+            <details className="disclosure border-y border-border">
+              <summary className="focus-ring font-semibold">
+                Location, job type and skills (optional)
+                <Plus className="disclosure-icon h-5 w-5" aria-hidden="true" />
+              </summary>
+              <div className="space-y-5 pb-5 pt-2">
+                <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+                  <Input
+                    id="jd-location"
+                    label="Location"
+                    type="text"
+                    maxLength={200}
+                    placeholder="e.g. Remote / New York, NY"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                  />
+                  <Input
+                    id="jd-job-type"
+                    label="Job Type"
+                    type="text"
+                    maxLength={50}
+                    placeholder="e.g. Full-time, Contract"
+                    value={jobType}
+                    onChange={(e) => setJobType(e.target.value)}
+                  />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Required skills matter more than preferred ones. Leave both empty to have them read from the
+                  description.
+                </p>
+                <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+                  <SkillChipsInput
+                    id="jd-required-skills"
+                    label="Required Skills"
+                    skills={requiredSkills}
+                    onChange={setRequiredSkills}
+                    onMove={moveToPreferred}
+                    moveLabel="Move to preferred"
+                    tone="required"
+                  />
+                  <SkillChipsInput
+                    id="jd-preferred-skills"
+                    label="Preferred Skills"
+                    skills={preferredSkills}
+                    onChange={setPreferredSkills}
+                    onMove={moveToRequired}
+                    moveLabel="Move to required"
+                    tone="preferred"
+                  />
+                </div>
               </div>
-            </div>
+            </details>
 
             {validationError && (
-              <div
-                role="alert"
-                data-testid="jd-validation-error"
-                className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-900 flex items-center gap-2"
-              >
-                <AlertCircle className="h-4 w-4 text-red-600 shrink-0" aria-hidden="true" />
-                <span>{validationError}</span>
-              </div>
+              <Notice tone="error" role="alert" data-testid="jd-validation-error">
+                {validationError}
+              </Notice>
             )}
 
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-muted-foreground">
-                Consumes 1 unit of your <strong>analyses</strong> monthly meter upon analysis generation.
-              </span>
-              <button
+            <div className="flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
+              <Button
                 type="submit"
+                size="lg"
                 data-testid="run-mode-b-btn"
-                disabled={isSubmitting || isAnalysesBlocked}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-[hsl(var(--primary-hover))] text-primary-foreground text-xs font-semibold rounded-md shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                disabled={isAnalysesBlocked}
+                isLoading={isSubmitting}
+                loadingText="Matching & Analyzing..."
               >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>{isSubmitting ? 'Matching & Analyzing...' : 'Match & Analyze JD'}</span>
-              </button>
+                Match & Analyze JD
+              </Button>
+              {cost}
             </div>
           </form>
         </div>
       )}
     </div>
+  );
+}
+
+function ModeOption({
+  testId,
+  checked,
+  onSelect,
+  title,
+  text,
+}: {
+  testId: string;
+  checked: boolean;
+  onSelect: () => void;
+  title: string;
+  text: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      data-testid={testId}
+      onClick={onSelect}
+      className={`focus-ring flex gap-3 rounded-2xl border-2 p-4 text-left transition-colors duration-150 ${
+        checked ? 'border-primary bg-accent' : 'border-border hover:border-input active:bg-secondary'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+          checked ? 'border-primary bg-primary text-white' : 'border-input'
+        }`}
+      >
+        {checked && <Check className="h-3 w-3" strokeWidth={4} />}
+      </span>
+      <span>
+        <span className="block font-bold leading-snug">{title}</span>
+        <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{text}</span>
+      </span>
+    </button>
   );
 }
