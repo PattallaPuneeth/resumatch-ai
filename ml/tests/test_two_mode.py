@@ -560,3 +560,26 @@ def test_a_single_unverified_quote_out_of_many_is_not_retried():
     llm = _sequence_llm([f])
     analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
     assert llm.state["i"] == 1
+
+
+# ---- strict holds the exact minimum years ----------------------------------------------------------------------
+
+def _years(asked, shown):
+    return facts([req("Python", "used", "Built Python and SQL pipelines")],
+                 years={"asked": asked, "shown_by_dates": shown, "last_matching_job_end_year": 2026})
+
+
+def test_a_few_months_short_is_strict_potential_but_lenient_good():
+    r = run(_years(7, 6.4))
+    assert (r["strict"], r["non_strict"]) == (PO, GO)
+    assert any("below the ask" in w for w in r["why"])
+
+
+def test_exactly_the_asked_years_is_good_in_both():
+    r = run(_years(5, 5))
+    assert (r["strict"], r["non_strict"]) == (GO, GO)
+
+
+def test_no_years_asked_does_not_hold_strict_back():
+    r = run(_years(None, 1))
+    assert r["strict"] == GO

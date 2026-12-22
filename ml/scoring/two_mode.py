@@ -315,6 +315,12 @@ def bands_from_facts(
         strict = GO
     else:
         strict = PO
+    # Strict holds the JD's minimum years exactly: even a few months short is Potential Fit, not Good Fit (the lenient
+    # reader still ignores a slightly short gap). Owner's labels: "Strict Mode enforces the exact 7-year minimum".
+    # Tested on 30 pairs edited to be a few months short: strict 1 -> 26; no change on 320 earlier pairs.
+    if strict == GO and _num(asked) and _num(shown) and shown < asked:
+        why.append("years a little below the ask")
+        strict = PO
 
     unshown = [q for q in core if q.get("evidence_level") == "none" and not q.get("close_skill")]
     # no-fit for lenient reading needs half the core missing AND the JD's main (first) core item missing;
