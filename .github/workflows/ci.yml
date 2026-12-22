@@ -189,7 +189,7 @@ jobs:
           pip install pip-audit
 
       - name: Run Pip Audit Security Scan
-        run: python -m pip_audit -r ml/requirements.txt || true
+        run: python -m pip_audit -r ml/requirements.txt
 
       - name: Run Ruff Lint
         run: python -m ruff check ml
@@ -247,7 +247,6 @@ jobs:
         uses: gitleaks/gitleaks-action@f586c14365d4643c6aa59d472ae6e984bf47bb34 # v2.3.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true
 
       - name: Run Trivy Vulnerability Scanner (Filesystem)
         # v0.29.0 depended on aquasecurity/setup-trivy@v0.2.2, a tag that no longer exists
@@ -258,7 +257,7 @@ jobs:
           format: 'table'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
-          exit-code: '0'
+          exit-code: '1'
 
   e2e:
     name: End-to-End API Smoke Gate

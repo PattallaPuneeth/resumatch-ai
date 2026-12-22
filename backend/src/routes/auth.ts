@@ -513,12 +513,15 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         ? request.headers['user-agent'].slice(0, 500)
         : null;
 
-      const [, nextSession, credential] = await prisma.$transaction([
-        prisma.session.update({
-          where: { id: session.id },
+      // Claim the old token and create the next one in one transaction. The claim only succeeds while the
+      // token is still unused and not revoked, so two refreshes racing with the same token cannot both win.
+      const rotated = await prisma.$transaction(async (tx) => {
+        const claimed = await tx.session.updateMany({
+          where: { id: session.id, usedAt: null, revokedAt: null },
           data: { usedAt: new Date() },
-        }),
-        prisma.session.create({
+        });
+        if (claimed.count !== 1) return null;
+        const created = await tx.session.create({
           data: {
             familyId: session.familyId,
             userId: session.userId,
@@ -527,11 +530,33 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
             ipAddress,
             userAgent,
           },
-        }),
-        prisma.credential.findUnique({
-          where: { userId: session.userId },
-        }),
-      ]);
+        });
+        const cred = await tx.credential.findUnique({ where: { userId: session.userId } });
+        return { nextSession: created, credential: cred };
+      });
+
+      if (!rotated) {
+        // Lost the race: another request already used this token. Treat it as reuse.
+        await prisma.session.updateMany({
+          where: { familyId: session.familyId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        clearAuthCookies(reply);
+        await logAuthAudit({
+          event: 'REFRESH_REUSE_DETECTED',
+          userId: session.userId,
+          details: { familyId: session.familyId, race: true },
+          request,
+        });
+        return sendProblemJson(
+          reply,
+          401,
+          'Unauthorized',
+          'Refresh token reuse detected. All sessions in family have been revoked.',
+          request.url
+        );
+      }
+      const { nextSession, credential } = rotated;
 
       const username = credential?.username || '';
       const accessToken = app.jwt.sign(

@@ -8,6 +8,12 @@ const streamQuerySchema = z.object({
 });
 
 export const eventsRoutes: FastifyPluginAsync = async (app) => {
+  // Open streams, so shutdown can end them instead of waiting for clients to leave
+  const openStreams = new Set<() => void>();
+  app.addHook('onClose', async () => {
+    for (const end of [...openStreams]) end();
+  });
+
   app.get(
     '/v1/events/stream',
     {
@@ -89,7 +95,13 @@ export const eventsRoutes: FastifyPluginAsync = async (app) => {
       const cleanup = () => {
         clearInterval(keepaliveTimer);
         try { unsubscribe(); } catch (_) {}
+        openStreams.delete(endStream);
       };
+      const endStream = () => {
+        cleanup();
+        if (!raw.writableEnded) raw.end();
+      };
+      openStreams.add(endStream);
 
       request.raw.on('close', cleanup);
       request.raw.on('error', cleanup);

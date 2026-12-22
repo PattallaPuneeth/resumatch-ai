@@ -1,6 +1,7 @@
 services:
   backend:
     environment:
+      ALLOW_DEV_DEFAULTS: "true"  # CI/local stack with dev passwords
       OPENROUTER_API_KEY: ""
       FIRECRAWL_API_KEY: ""
   ml:

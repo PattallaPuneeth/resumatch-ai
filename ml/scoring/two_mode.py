@@ -291,7 +291,8 @@ def bands_from_facts(
         strict = NO
     elif not reqs:
         strict = PO  # the job names nothing concrete to check: cannot be Good or No Fit
-    elif core_none == 0 and core_ment == 0 and gaps_none == 0 and not flags:
+    elif core_none == 0 and core_ment == 0 and gaps_none == 0 and not flags and not short:
+        # (years clearly short of the ask also hold strict back from Good Fit, as they do for the lenient reader)
         # a non-core item that is only listed (no proof) does not block strict Good Fit; a missing one still does.
         # tested on 108 labelled pairs: strict 71->80, no job group worse, Groq runs unchanged; unseen sealed 63: strict matches 51->54
         strict = GO
@@ -479,22 +480,25 @@ def _clean_explanation(exp: dict[str, Any], res: dict[str, Any], reqs: list[dict
     return out
 
 
-def analyze_two_mode(resume: str, jd: str, *, llm: Callable[[str, str], str], as_of: date | None = None, runs: int = 1) -> dict[str, Any]:
+def analyze_two_mode(
+    resume: str, jd: str, *, llm: Callable[[str, str], str], as_of: date | None = None, runs: int = 1,
+    candidate_name: str | None = None,
+) -> dict[str, Any]:
     """Run the two-mode pipeline. `llm(system, user)` returns raw text; use pinned_llm() for steady results.
 
     runs=3 asks the AI three times and takes the median band for each mode (steadier, not more accurate).
     Returns both bands, the checked requirements, an eligibility note and an explanation.
     Never raises on AI failure: it returns source="unavailable" with no bands.
     """
-    from ml.evalkit.llm_judge import parse, redact, user_prompt
+    from ml.evalkit.llm_judge import parse, redact_personal, user_prompt
 
-    clean_resume = redact(resume)
+    clean_resume = redact_personal(resume, candidate_name)
     answers: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for _ in range(max(1, runs)):
         parsed: dict[str, Any] | None = None
         for _attempt in (1, 2):  # one retry when the JSON is broken or has the wrong shape
             try:
-                parsed = parse(llm(PROMPT_V5, user_prompt(jd, resume)))
+                parsed = parse(llm(PROMPT_V5, user_prompt(jd, resume, candidate_name)))
                 if not isinstance(parsed, dict):
                     raise ValueError("facts are not a JSON object")
                 answers.append((parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)))

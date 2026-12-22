@@ -9,6 +9,30 @@ export interface WithMeterOptions<T> {
   shouldRefund?: (result: T) => boolean;
 }
 
+/** True for a Fastify reply object (it has send() and a raw Node response). */
+export function isReplyLike(value: unknown): boolean {
+  const v = value as { send?: unknown; raw?: unknown } | null;
+  return !!v && typeof v === 'object' && typeof v.send === 'function' && !!v.raw;
+}
+
+/** The JSON body a finished 200 reply carried, or undefined (not 200, not JSON, or never captured). */
+async function sentJsonBody(request: FastifyRequest, reply: FastifyReply): Promise<unknown> {
+  const raw = reply.raw;
+  if (!raw.writableFinished) {
+    await Promise.race([
+      new Promise<void>((resolve) => raw.once('finish', () => resolve())),
+      new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  }
+  const payload = (request as unknown as { sentPayload?: unknown }).sentPayload;
+  if (reply.statusCode !== 200 || typeof payload !== 'string') return undefined;
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return undefined;
+  }
+}
+
 export function hashPayload(payload: any): string {
   if (payload === undefined || payload === null) {
     return 'empty';
@@ -175,11 +199,24 @@ export async function withMeter<T>(
 
   // Save successful response to idempotency cache
   if (redisKey && currentHash) {
+    // Some actions send the answer themselves and return the reply object. A reply is not data (it would be
+    // stored as an empty or broken body), so wait until it is sent, then store what was really sent.
+    let body: unknown = result;
+    // (awaiting an action that returns the reply gives undefined, because a Fastify reply is thenable)
+    if (isReplyLike(result) || result === undefined) {
+      await new Promise<void>((resolve) => setImmediate(resolve)); // let the onSend hook record the payload
+      const sent = (request as unknown as { sentPayload?: unknown }).sentPayload !== undefined;
+      body = isReplyLike(result) || sent ? await sentJsonBody(request, reply) : result;
+      if (body === undefined && (isReplyLike(result) || sent)) {
+        await redisClient.del(redisKey).catch(() => {});
+        return result;
+      }
+    }
     const completedRecord = JSON.stringify({
       status: 'COMPLETED',
       payloadHash: currentHash,
       statusCode: 200,
-      responseBody: result,
+      responseBody: body,
       createdAt: new Date().toISOString(),
     });
     await redisClient.set(redisKey, completedRecord, 'EX' as any, 86400).catch(() => {});

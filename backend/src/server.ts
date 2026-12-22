@@ -78,7 +78,9 @@ export function buildServer(options?: { onRoute?: (routeOptions: any) => void })
   registerTracingHooks(app);
 
   // Global Security Headers (C3 - Transport & Headers Hardening)
-  app.addHook('onSend', async (_request, reply, _payload) => {
+  app.addHook('onSend', async (request, reply, payload) => {
+    // Kept for withMeter, which stores the answer of routes that send the reply themselves
+    if (typeof payload === 'string') (request as unknown as { sentPayload?: string }).sentPayload = payload;
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');

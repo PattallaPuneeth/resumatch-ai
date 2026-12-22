@@ -233,6 +233,26 @@ def save_parsed_resume(resume_id: str, parse_result: DocumentParseResult) -> boo
         raise
 
 
+def get_resume_integrity(resume_id: str) -> tuple[str | None, int | None]:
+    """Returns (sha256, sizeBytes) the backend recorded when it checked the upload at /complete.
+
+    Either is None when it was never recorded (older rows); the worker then skips that check."""
+    try:
+        with psycopg.connect(settings.database_url) as conn:
+            with conn.cursor() as cur:
+                cur.execute('SELECT sha256, "sizeBytes" FROM resumes WHERE id = %s;', (resume_id,))
+                row = cur.fetchone()
+                if not row:
+                    return (None, None)
+                return (
+                    str(row[0]) if row[0] else None,
+                    int(row[1]) if row[1] is not None else None,
+                )
+    except Exception as e:
+        logger.error("Failed to fetch integrity data for resume %s: %s", resume_id, e)
+        raise
+
+
 def get_resume_status(resume_id: str) -> tuple[str | None, str | None]:
     """Returns (status, extractionMethod) for a resume, or (None, None) if not found."""
     try:

@@ -13,6 +13,7 @@
 services:
   backend:
     environment:
+      ALLOW_DEV_DEFAULTS: "true"  # local load-test stack with dev passwords
       RATE_LIMIT_MULTIPLIER: ${RATE_LIMIT_MULTIPLIER:-100}
       LOADTEST_ALLOW: "true"
       FIRECRAWL_API_KEY: ""

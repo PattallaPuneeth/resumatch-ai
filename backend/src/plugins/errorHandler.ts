@@ -28,6 +28,18 @@ export function registerErrorHandler(app: FastifyInstance): void {
       return reply.status(400).send(response);
     }
 
+    // Prisma unique-constraint error (for example two requests creating the same username): a conflict, not a crash
+    if ((error as { code?: string }).code === 'P2002') {
+      request.log.warn({ err: error, requestId }, 'Unique constraint conflict');
+      return reply.status(409).send({
+        statusCode: 409,
+        error: 'Conflict',
+        message: 'This record already exists.',
+        timestamp,
+        requestId,
+      } satisfies StructuredErrorResponse);
+    }
+
     const fastifyError = error as FastifyError;
     const statusCode = fastifyError.statusCode && fastifyError.statusCode >= 400 && fastifyError.statusCode < 600
       ? fastifyError.statusCode

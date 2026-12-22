@@ -137,8 +137,9 @@ services:
       MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-resumes}
       ML_SERVICE_URL: http://ml:8000
       JWT_SECRET: ${JWT_SECRET}
-      # Local stack only: lets production mode boot with dev defaults. Never set on a public host.
-      ALLOW_DEV_DEFAULTS: ${ALLOW_DEV_DEFAULTS:-true}
+      # Off by default: production mode refuses dev passwords. For a local stack set ALLOW_DEV_DEFAULTS=true
+      # in your .env (see .env.example); the CI overlays set it themselves. Never set it on a public host.
+      ALLOW_DEV_DEFAULTS: ${ALLOW_DEV_DEFAULTS:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}

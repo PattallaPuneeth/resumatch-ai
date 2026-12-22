@@ -65,6 +65,96 @@ def redact(t: str) -> str:
     return LINK.sub("[link]", PHONE.sub(_phone_or_keep, EMAIL.sub("[email]", t)))
 
 
+# Stricter than the gateway's address pattern, which also matched sentences such as "3 teams on Azure Data Drive".
+_STREET = re.compile(
+    r"\b\d{1,5}[A-Za-z]?[ ,]+(?:[A-Z][A-Za-z'.-]*[ ]+){1,4}"
+    r"(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Court|Ct|Terrace|Parkway|Pkwy)\b\.?"
+)
+_NOT_A_NAME = re.compile(
+    r"\b(?:engineer|developer|analyst|manager|consultant|architect|designer|scientist|administrator|specialist|"
+    r"lead|senior|junior|intern|software|data|full|stack|resume|curriculum|vitae|summary|profile|objective|"
+    r"experience|skills|education|professional|career|contact)\b",
+    re.I,
+)
+
+
+def redact_personal(t: str, name: str | None = None) -> str:
+    """`redact` plus the candidate's name, street address and date of birth (what the gateway path also removes).
+
+    Used for the two-reader prompt. Bias cues such as "visa status" or "US citizen" are kept on purpose:
+    the eligibility check needs them."""
+    from ml.pipelines.llm.safety import RE_DOB
+
+    out = redact(t)
+    out = RE_DOB.sub("[date of birth]", _STREET.sub("[address]", out))
+    n = " ".join((name or "").split())
+    # the parser guesses the name from the first lines; a job title or heading must not be blanked everywhere
+    if len(n) >= 4 and not _NOT_A_NAME.search(n):
+        out = re.sub(r"(?<![A-Za-z0-9])" + r"\s+".join(map(re.escape, n.split())) + r"(?![A-Za-z0-9])", "[name]", out, flags=re.I)
+    return out
+
+
+_HEAD_WORDS = (
+    ("programming", 2), ("technical", 2), ("career", 1),
+    ("experience", 1), ("employment", 1), ("work history", 1), ("projects", 1), ("internship", 1),
+    ("summary", 2), ("profile", 2), ("objective", 2), ("skills", 2), ("technologies", 2), ("tools", 2),
+    ("certif", 3), ("education", 3), ("achievement", 3), ("training", 3),
+    ("interests", 4), ("hobbies", 4), ("references", 4), ("declaration", 4), ("personal", 4),
+    ("languages", 4), ("awards", 4), ("publications", 4), ("volunteer", 4), ("activities", 4),
+)
+
+
+def _heading_rank(line: str) -> int | None:
+    """Priority 1 (keep first) to 4 (keep last) when the line looks like a section heading, else None."""
+    raw = line.strip().strip(":-_=*# ")
+    if not raw or len(raw) > 40 or len(raw.split()) > 5 or re.search(r"[.!?,;@]", raw):
+        return None
+    # a heading is capitalised ("Work Experience"); "Built internal tools" is a sentence, not a heading
+    if any(w[0].islower() and len(w) > 3 for w in raw.split()):
+        return None
+    t = raw.lower()
+    for word, rank in _HEAD_WORDS:
+        if word in t:
+            return rank
+    return None
+
+
+def fit_resume(text: str, limit: int = 9000) -> str:
+    """Make a resume fit `limit` characters by dropping the least useful parts first.
+
+    Blank lines and repeated spaces are squeezed first. If it is still too long, the sections are
+    ranked: experience and projects first, then skills and summary, then education and certificates,
+    then hobbies, references and similar. The top of the resume (name block) keeps up to 500 characters.
+    Kept sections stay in their original order; a section that only half fits is cut at the limit."""
+    t = re.sub(r"[ \t]+", " ", re.sub(r"\n\s*\n+", "\n", text or "")).strip()
+    if len(t) <= limit:
+        return t
+    sections: list[tuple[int, list[str]]] = [(0, [])]
+    for line in t.split("\n"):
+        rank = _heading_rank(line)
+        if rank is not None:
+            sections.append((rank, [line]))
+        else:
+            sections[-1][1].append(line)
+    if len(sections) == 1:  # no headings to rank by: keep the start of the resume
+        return t[:limit]
+    blocks = ["\n".join(lines) for _, lines in sections]
+    head = blocks[0]
+    blocks[0] = head[:500]
+    room = limit - len(blocks[0])
+    keep: dict[int, str] = {0: blocks[0]}
+    for i in sorted(range(1, len(blocks)), key=lambda k: (sections[k][0], k)):
+        if room <= 0:
+            break
+        piece = blocks[i][: max(0, room - 1)]
+        if piece:
+            keep[i] = piece
+            room -= len(piece) + 1
+    if room > 0:  # space left over goes back to the top of the resume
+        keep[0] = head[: len(keep[0]) + room]
+    return "\n".join(keep[i] for i in sorted(keep))[:limit]
+
+
 def load_env() -> dict[str, str]:
     env: dict[str, str] = {}
     for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
@@ -74,8 +164,9 @@ def load_env() -> dict[str, str]:
     return env
 
 
-def user_prompt(jd: str, resume: str) -> str:
-    return f"JOB DESCRIPTION:\n{redact(jd)[:6000]}\n\nRESUME:\n{redact(resume)[:9000]}"
+def user_prompt(jd: str, resume: str, name: str | None = None) -> str:
+    """Prompt text. The resume loses personal data first, then is shortened by section priority (see fit_resume)."""
+    return f"JOB DESCRIPTION:\n{redact(jd)[:6000]}\n\nRESUME:\n{fit_resume(redact_personal(resume, name))}"
 
 
 def log(provider: str, model: str, chars: int, status: str) -> None:

@@ -124,7 +124,13 @@ const authPlugin: FastifyPluginAsync = async (app) => {
       token = request.cookies.access_token.trim();
       authType = 'cookie';
     }
-    else if ((request.query as any)?.token && typeof (request.query as any).token === 'string') {
+    // A ?token= query value is accepted only by the live-update stream (browsers' EventSource cannot send
+    // headers). Anywhere else it would end up in logs, history and Referer headers.
+    else if (
+      request.url.split('?')[0] === '/v1/events/stream' &&
+      (request.query as any)?.token &&
+      typeof (request.query as any).token === 'string'
+    ) {
       token = (request.query as any).token.trim();
       authType = 'bearer';
     }

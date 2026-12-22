@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -35,6 +36,7 @@ from ml.pipelines.intake.exceptions import (
     CorruptFileError,
     DocumentParsingError,
     EncryptedPdfError,
+    FileChangedError,
     OcrDeferredError,
     StorageObjectNotFoundError,
     TextTooShortAfterOcrError,
@@ -43,6 +45,7 @@ from ml.pipelines.intake.exceptions import (
 )
 from ml.pipelines.intake.parser import parse_document
 from ml.pipelines.intake.repository import (
+    get_resume_integrity,
     get_resume_status,
     mark_resume_failed,
     save_parsed_resume,
@@ -212,11 +215,13 @@ async def publish_user_event(user_id: str | None, event_type: str, data: dict[st
     try:
         r = get_redis_pub_client()
         channel = f"resumatch:events:user:{user_id}"
-        payload = json.dumps({
-            "type": event_type,
-            "timestamp": datetime.now(UTC).isoformat(),
-            "data": data,
-        })
+        payload = json.dumps(
+            {
+                "type": event_type,
+                "timestamp": datetime.now(UTC).isoformat(),
+                "data": data,
+            }
+        )
         await r.publish(channel, payload)
     except Exception as e:
         logger.debug("Failed to publish event %s for user %s: %s", event_type, user_id, e)
@@ -262,6 +267,35 @@ def _is_final_attempt(job: Job) -> bool:
         return int(job.attemptsMade or 0) + 1 >= attempts
     except (TypeError, ValueError, AttributeError):
         return False
+
+
+def _verify_download(resume_id: str, path: str) -> None:
+    """Check the downloaded file is the one the backend checked at /complete (same SHA-256).
+
+    The upload link stays valid for a few minutes, so the object could be replaced after the backend
+    looked at it. Raises FileChangedError on a definite mismatch. If the recorded value
+    cannot be read or was never stored (older rows), the check is skipped and a warning
+    is logged."""
+    try:
+        expected_sha, expected_size = get_resume_integrity(resume_id)
+    except Exception:  # noqa: BLE001 - the next DB call in this job would fail loudly anyway
+        logger.warning(
+            "Could not read the recorded checksum for resume %s; skipping the re-check", resume_id
+        )
+        return
+    if not expected_sha or not os.path.isfile(path):
+        return
+    digest = hashlib.sha256()
+    size = 0
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(block)
+            size += len(block)
+    if digest.hexdigest().lower() != expected_sha.lower() or (
+        expected_size is not None and size != expected_size
+    ):
+        logger.error("Resume %s file does not match the checksum recorded at /complete", resume_id)
+        raise FileChangedError()
 
 
 async def process_ocr_document(job: Job, token: str | None = None) -> dict[str, Any]:
@@ -337,6 +371,9 @@ async def _process_parse_document(
                 f"Failed to download {storage_key} from {bucket}"
             ) from dl_err
 
+        # 2b. The file must still be the one the backend checked
+        await asyncio.to_thread(_verify_download, resume_id, temp_file)
+
         # 3. Status callback for OCR routing
         def on_status_change(status: str) -> None:
             logger.info("Resume %s status transitioning to %s", resume_id, status)
@@ -395,6 +432,7 @@ async def _process_parse_document(
         TextTooShortAfterOcrError,
         UnsupportedTypeError,
         StorageObjectNotFoundError,
+        FileChangedError,
     ) as e:
         logger.warning(
             "Permanent document failure for resume %s: code=%s, err=%s",
@@ -425,7 +463,9 @@ async def _process_parse_document(
             # No retry is left: without this the resume stays EXTRACTING / OCR_PROCESSING
             # forever and the backend answers "already processing" to every user retry.
             await asyncio.to_thread(
-                mark_resume_failed, resume_id, DocumentParsingError.error_code,
+                mark_resume_failed,
+                resume_id,
+                DocumentParsingError.error_code,
                 DocumentParsingError.safe_message,
             )
             await publish_user_event(
@@ -560,9 +600,7 @@ def _env_number(env: dict[str, str], name: str, default: float) -> float:
         return default
 
 
-def _within_budget(
-    llm: Callable[[str, str], str], end: float
-) -> Callable[[str, str], str]:
+def _within_budget(llm: Callable[[str, str], str], end: float) -> Callable[[str, str], str]:
     """Refuse to start another AI call once the overall budget is spent.
 
     The worker stops waiting at the same moment, so a later call would only burn quota."""
@@ -575,7 +613,9 @@ def _within_budget(
     return call
 
 
-def _run_two_mode(resume_text: str, jd_text: str) -> dict[str, Any] | None:
+def _run_two_mode(
+    resume_text: str, jd_text: str, candidate_name: str | None = None
+) -> dict[str, Any] | None:
     """Strict and non-strict bands plus the explanation (AI-facts pipeline).
 
     None when no AI key is set, it is switched off (TWO_MODE_ENABLED=0) or the AI is down;
@@ -594,7 +634,13 @@ def _run_two_mode(resume_text: str, jd_text: str) -> dict[str, Any] | None:
             max_tries=int(_env_number(env, "TWO_MODE_MAX_TRIES", 3)),
             deadline_s=_env_number(env, "TWO_MODE_CALL_DEADLINE_S", 25),
         )
-        res = analyze_two_mode(resume_text, jd_text, llm=_within_budget(llm, end), runs=1)
+        res = analyze_two_mode(
+            resume_text,
+            jd_text,
+            llm=_within_budget(llm, end),
+            runs=1,
+            candidate_name=candidate_name,
+        )
     except Exception:
         logger.exception("Two-mode assessment failed; continuing without it")
         return None
@@ -605,7 +651,6 @@ async def process_match_scoring(job: Job, token: str | None = None) -> dict[str,
     """Traced entry point; the span joins the backend request that enqueued the job."""
     with stage_span("job", carrier=queue_carrier(job.data), queue="match-scoring-queue"):
         return await _process_match_scoring(job, token)
-
 
 
 # The two-reader prompt keeps only the first 6000 characters of the job text
@@ -683,9 +728,7 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
 
     structured_required = stored_req if isinstance(stored_req, list) else []
     structured_preferred = stored_pref if isinstance(stored_pref, list) else []
-    item1_jd = job_text_for_scoring(
-        job_title, job_desc, structured_required, structured_preferred
-    )
+    item1_jd = job_text_for_scoring(job_title, job_desc, structured_required, structured_preferred)
     two_mode_jd = job_text_for_scoring(
         job_title,
         job_desc,
@@ -694,9 +737,7 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
         limit=TWO_MODE_JD_CHAR_LIMIT,
     )
     try:
-        item1_result = await asyncio.to_thread(
-            assess_pair, resume_raw_text, item1_jd
-        )
+        item1_result = await asyncio.to_thread(assess_pair, resume_raw_text, item1_jd)
     except Exception:
         logger.exception("Item 1 assessment failed for resume %s and job %s", resume_id, job_id)
         item1_result = {
@@ -713,7 +754,11 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
     try:  # never let the extra reading hold up or fail the match
         two_mode = await asyncio.wait_for(
             asyncio.get_running_loop().run_in_executor(
-                _TWO_MODE_POOL, _run_two_mode, resume_raw_text, two_mode_jd
+                _TWO_MODE_POOL,
+                _run_two_mode,
+                resume_raw_text,
+                two_mode_jd,
+                ctx.get("candidate_name"),
             ),
             timeout=TWO_MODE_TIMEOUT_S,
         )
@@ -1139,13 +1184,15 @@ async def run_heartbeat_loop(worker_id: str, roles: set[str]) -> None:
 
     try:
         while not _should_exit:
-            payload = json.dumps({
-                "worker_id": worker_id,
-                "roles": sorted(roles),
-                "timestamp": time.time(),
-                "status": "healthy",
-                "pid": os.getpid(),
-            })
+            payload = json.dumps(
+                {
+                    "worker_id": worker_id,
+                    "roles": sorted(roles),
+                    "timestamp": time.time(),
+                    "status": "healthy",
+                    "pid": os.getpid(),
+                }
+            )
             try:
                 await redis_client.set(heartbeat_key, payload, ex=HEARTBEAT_TTL_SECONDS)
             except Exception as e:

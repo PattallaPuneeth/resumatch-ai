@@ -6,6 +6,7 @@ ML-ranked role suggestions, and LLM explanation generation with fail-open fallba
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 
@@ -90,11 +91,15 @@ class ResumeImprovementsService:
         If LLM tiers fail or verifier rejects, llmStatus is set to 'UNAVAILABLE'.
         """
         # 2. Deterministic Content Analyzer findings
-        content_findings = analyze_content(req.resumeRawText)
+        # blocking work (CPU, database) runs in a thread so the API keeps answering others
+        content_findings = await asyncio.to_thread(analyze_content, req.resumeRawText)
 
         # 3. ML-Ranked Role Suggestions
-        resume_vector = fetch_resume_vector(req.resumeId, req.resumeRawText)
-        suggested_roles = suggest_roles(
+        resume_vector = await asyncio.to_thread(
+            fetch_resume_vector, req.resumeId, req.resumeRawText
+        )
+        suggested_roles = await asyncio.to_thread(
+            suggest_roles,
             resume_vector=resume_vector,
             skills_data=req.candidateSkills,
             raw_text=req.resumeRawText,

@@ -42,6 +42,11 @@ class UnsupportedTypeError(DocumentParsingError):
     safe_message = "Unsupported file format. Only PDF and DOCX files are supported."
 
 
+class FileChangedError(DocumentParsingError):
+    error_code = "FILE_CHANGED"
+    safe_message = "The uploaded file changed after it was checked. Please upload it again."
+
+
 class StorageObjectNotFoundError(DocumentParsingError):
     error_code = "STORAGE_OBJECT_NOT_FOUND"
     safe_message = "The resume file was not found in storage."

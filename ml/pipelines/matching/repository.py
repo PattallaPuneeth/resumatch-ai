@@ -51,7 +51,7 @@ def get_match_context(resume_id: str, job_id: str) -> dict[str, Any] | None:
                 # 1. Fetch resume and parsed data
                 cur.execute(
                     """
-                    SELECT r.status::text, p.skills, p.summary, p."rawText"
+                    SELECT r.status::text, p.skills, p.summary, p."rawText", p."candidateName"
                     FROM resumes r
                     LEFT JOIN parsed_resumes p ON p."resumeId" = r.id
                     WHERE r.id = %s;
@@ -83,6 +83,7 @@ def get_match_context(resume_id: str, job_id: str) -> dict[str, Any] | None:
                     "resume_skills": r_row[1],
                     "resume_summary": r_row[2],
                     "resume_raw_text": r_row[3],
+                    "candidate_name": r_row[4],
                     "job_id": j_row[0],
                     "job_title": j_row[1],
                     "job_company": j_row[2],

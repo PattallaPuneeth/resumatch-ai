@@ -33,7 +33,7 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 ## D. Security
 - [x] Production boot guard now runs by default when `NODE_ENV=production` (before, only with `ENFORCE_PRODUCTION_BOOT_GUARD=true`)
 - [x] Guard also requires `COOKIE_SECURE=true`, `TRUST_PROXY=true`, https-only `CORS_ORIGIN`, https `S3_PUBLIC_ENDPOINT`
-- [x] Local compose sets `ALLOW_DEV_DEFAULTS=true` so the local stack still boots. NEVER set it on a public host
+- [x] Compose defaults `ALLOW_DEV_DEFAULTS` to false. A local stack turns it on with `ALLOW_DEV_DEFAULTS=true` in `.env` (copied from `.env.example`); the CI overlays set it themselves. NEVER set it on a public host
 - [x] Frontend and backend `npm audit fix` applied; frontend production audit is clean
 - [x] minio advisory IDs filled in `docs/SECURITY.md`
 - [ ] Decide on SEC-05 (CSP `unsafe-inline`), or move to nonces

@@ -169,6 +169,7 @@ export const suggestionsRoutes: FastifyPluginAsync = async (app) => {
       }
 
       // 7. Metering Guard: consume 1 unit of job_suggestions atomically before expensive search
+      let servedFromCache = false; // a cache hit costs us nothing, so the quota unit is given back
       await withMeter(request, reply, 'job_suggestions', async () => {
         // Deterministic cache key for identical requests
         const rawTextHash = crypto
@@ -193,6 +194,7 @@ export const suggestionsRoutes: FastifyPluginAsync = async (app) => {
         const localEntry = localSuggestionsCache.get(cacheKey);
         if (localEntry && localEntry.expiresAt > Date.now()) {
           request.log.info({ cacheKey }, 'Suggestions cache hit (memory)');
+          servedFromCache = true;
           return reply.status(200).send(localEntry.data);
         }
 
@@ -206,6 +208,7 @@ export const suggestionsRoutes: FastifyPluginAsync = async (app) => {
               expiresAt: Date.now() + 24 * 60 * 60 * 1000,
             });
             request.log.info({ cacheKey }, 'Suggestions cache hit (Redis)');
+            servedFromCache = true;
             return reply.status(200).send(parsed);
           }
         } catch {
@@ -408,7 +411,7 @@ export const suggestionsRoutes: FastifyPluginAsync = async (app) => {
         }
 
         return reply.status(200).send(finalResponse);
-      });
+      }, { shouldRefund: () => servedFromCache });
     }
   );
 };

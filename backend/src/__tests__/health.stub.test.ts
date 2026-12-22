@@ -62,7 +62,9 @@ describe('GET /health endpoint', () => {
     const body = JSON.parse(response.body);
     expect(body.status).toBe('unhealthy');
     expect(body.services.postgres.status).toBe('unhealthy');
-    expect(body.services.postgres.error).toBe('Connection timeout');
+    // the reason stays in the server log; the public answer carries no error text
+    expect(body.services.postgres.error).toBeUndefined();
+    expect(response.body).not.toContain('Connection timeout');
     expect(body.services.redis.status).toBe('healthy');
     expect(body.services.minio.status).toBe('healthy');
   });

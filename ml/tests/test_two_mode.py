@@ -422,3 +422,18 @@ def test_explanation_keeps_a_fixed_shape(expl):
     assert isinstance(e["tips"], list) and all(isinstance(t, str) for t in e["tips"])
     assert e["one_change"] is None or isinstance(e["one_change"], str)
     assert isinstance(e["gaps"], list) and isinstance(e["strengths"], list)
+
+
+# ---- strict also holds Good Fit back when the years are clearly short (same as the lenient reader) ----
+def test_strict_good_fit_needs_years_not_short():
+    reqs = [req("Python", "used", "Built Python and SQL pipelines"), req("SQL", "owned", "Python and SQL pipelines")]
+    short = run(facts(reqs, years={"asked": 5, "shown_by_dates": 3, "last_matching_job_end_year": 2026}))
+    assert (short["strict"], short["non_strict"]) == (PO, PO)  # 3 of 5 years is under 70%, not under 50%
+    enough = run(facts(reqs, years={"asked": 5, "shown_by_dates": 4, "last_matching_job_end_year": 2026}))
+    assert (enough["strict"], enough["non_strict"]) == (GO, GO)
+
+
+def test_strict_is_never_above_lenient_for_short_years():
+    reqs = [req("Python", "used", "Built Python and SQL pipelines")]
+    r = run(facts(reqs, years={"asked": 10, "shown_by_dates": 6, "last_matching_job_end_year": 2026}))
+    assert r["strict"] != GO and r["non_strict"] != GO
