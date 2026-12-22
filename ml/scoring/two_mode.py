@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any, TypeGuard
 
@@ -429,6 +430,20 @@ def groq_then_gemini(
     )
 
 
+def two_ai_readers(
+    env: dict[str, str], count: int = 3, *, max_tries: int = 40, deadline_s: float | None = None
+) -> list[Callable[[str, str], str]]:
+    """`count` readers that alternate the first-choice AI (Groq, Gemini, Groq, ...); each falls back to the other.
+
+    Asking different AIs and taking the vote beat asking one AI several times on the labelled pairs."""
+    readers: list[Callable[[str, str], str]] = []
+    for i in range(max(1, count)):
+        groq = pinned_llm(env, "groq", max_tries=max_tries, deadline_s=deadline_s)
+        gemini = pinned_llm(env, "gemini", max_tries=max_tries, deadline_s=deadline_s)
+        readers.append(FallbackLLM(groq, gemini) if i % 2 == 0 else FallbackLLM(gemini, groq, "gemini", "groq"))
+    return readers
+
+
 def fit_counts(reqs: list[dict[str, Any]]) -> dict[str, int]:
     """Plain counts from the quote-checked list. No percentage: the bands come from bands_from_facts only."""
     def shown(q: dict[str, Any]) -> bool:
@@ -509,28 +524,40 @@ def _clean_explanation(exp: dict[str, Any], res: dict[str, Any], reqs: list[dict
     return out
 
 
-def analyze_two_mode(resume: str, jd: str, *, llm: Callable[[str, str], str], as_of: date | None = None, runs: int = 1) -> dict[str, Any]:
+def analyze_two_mode(
+    resume: str, jd: str, *, llm: Callable[[str, str], str], as_of: date | None = None, runs: int = 1,
+    readers: Sequence[Callable[[str, str], str]] | None = None,
+) -> dict[str, Any]:
     """Run the two-mode pipeline. `llm(system, user)` returns raw text; use pinned_llm() for steady results.
 
     runs=3 asks the AI three times and takes the median band for each mode (steadier, not more accurate).
+    readers=[ask1, ask2, ...] asks each reader once, at the same time, and takes the median band over the readers
+    that answered (a vote of different AIs; on 320 labelled pairs, 4 readers beat 3 runs of one AI by 3 strict and
+    8 lenient). `llm` still writes the explanation. A reader that fails is skipped; with none left it is "unavailable".
     Returns both bands, the checked requirements, an eligibility note and an explanation.
     Never raises on AI failure: it returns source="unavailable" with no bands.
     """
     from ml.evalkit.llm_judge import parse, redact, user_prompt
 
     clean_resume = redact(resume)
-    answers: list[tuple[dict[str, Any], dict[str, Any]]] = []
-    for _ in range(max(1, runs)):
-        parsed: dict[str, Any] | None = None
+    def one_answer(ask: Callable[[str, str], str]) -> tuple[dict[str, Any], dict[str, Any]] | None:
         for _attempt in (1, 2):  # one retry when the JSON is broken or has the wrong shape
             try:
-                parsed = parse(llm(PROMPT_V5, user_prompt(jd, resume)))
+                parsed = parse(ask(PROMPT_V5, user_prompt(jd, resume)))
                 if not isinstance(parsed, dict):
                     raise ValueError("facts are not a JSON object")
-                answers.append((parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)))
-                break
+                return parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)
             except Exception:  # noqa: BLE001
-                parsed = None
+                continue
+        return None
+
+    got: list[tuple[dict[str, Any], dict[str, Any]] | None]
+    if readers:
+        with ThreadPoolExecutor(max_workers=len(readers)) as pool:
+            got = list(pool.map(one_answer, readers))
+    else:
+        got = [one_answer(llm) for _ in range(max(1, runs))]
+    answers = [a for a in got if a is not None]
     if not answers:
         return {"source": "unavailable", "strict": None, "non_strict": None, "confidence": "none",
                 "eligibility_note": ELIGIBILITY_NOTE, "requirements": [], "explanation": None, "why": []}

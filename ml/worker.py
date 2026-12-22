@@ -84,7 +84,7 @@ from ml.pipelines.matching.skill_gap import (
 )
 from ml.scoring.pipeline import assess_pair
 from ml.scoring.pipeline_v31 import VERSION as ITEM1_VERSION
-from ml.scoring.two_mode import analyze_two_mode, groq_then_gemini, two_mode_env
+from ml.scoring.two_mode import analyze_two_mode, groq_then_gemini, two_ai_readers, two_mode_env
 from ml.storage.s3 import download_file
 from ml.utils.logging_setup import configure_logging
 from ml.utils.telemetry import init_telemetry, queue_carrier, record_match_metrics, stage_span
@@ -594,7 +594,22 @@ def _run_two_mode(resume_text: str, jd_text: str) -> dict[str, Any] | None:
             max_tries=int(_env_number(env, "TWO_MODE_MAX_TRIES", 3)),
             deadline_s=_env_number(env, "TWO_MODE_CALL_DEADLINE_S", 25),
         )
-        res = analyze_two_mode(resume_text, jd_text, llm=_within_budget(llm, end), runs=1)
+        # TWO_MODE_READERS: 1 = one AI once (default); 3 = a vote of 3 readers (Groq, Gemini, Groq)
+        n_readers = int(_env_number(env, "TWO_MODE_READERS", 1))
+        if n_readers > 1:
+            readers = [
+                _within_budget(r, end)
+                for r in two_ai_readers(
+                    env, min(n_readers, 5),
+                    max_tries=int(_env_number(env, "TWO_MODE_MAX_TRIES", 3)),
+                    deadline_s=_env_number(env, "TWO_MODE_CALL_DEADLINE_S", 25),
+                )
+            ]
+            res = analyze_two_mode(
+                resume_text, jd_text, llm=_within_budget(llm, end), readers=readers
+            )
+        else:
+            res = analyze_two_mode(resume_text, jd_text, llm=_within_budget(llm, end), runs=1)
     except Exception:
         logger.exception("Two-mode assessment failed; continuing without it")
         return None

@@ -460,3 +460,56 @@ def test_ra_working_now_in_adjacent_technical_role_with_close_skill_is_lenient_p
     assert base["non_strict"] == NO
     r = run(facts(reqs, currently_employed=True, adjacent_technical_active=True))
     assert r["non_strict"] == PO and r["strict"] == NO
+
+
+# ---- vote of several readers (different AIs) -------------------------------------------------------------------
+
+def _reader(answer):
+    """One reader: answers the facts prompt with `answer` (a facts dict, or an Exception to raise)."""
+    def ask(system, user):
+        if isinstance(answer, Exception):
+            raise answer
+        return _json.dumps(answer)
+    return ask
+
+
+def test_readers_vote_takes_the_majority_band():
+    readers = [_reader(GOOD), _reader(ONE_MISSING), _reader(ONE_MISSING)]
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=readers, as_of=AS_OF)
+    assert r["strict"] == PO and r["runs_used"] == 3 and r["confidence"] == "medium"
+
+
+def test_readers_all_agree_is_high_confidence():
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=[_reader(GOOD)] * 3, as_of=AS_OF)
+    assert (r["strict"], r["non_strict"]) == (GO, GO) and r["confidence"] == "high"
+
+
+def test_a_failing_reader_is_skipped_and_the_others_still_vote():
+    readers = [_reader(RuntimeError("down")), _reader(GOOD), _reader(GOOD)]
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=readers, as_of=AS_OF)
+    assert r["strict"] == GO and r["runs_used"] == 2
+
+
+def test_all_readers_failing_is_unavailable_not_a_crash():
+    readers = [_reader(RuntimeError("down"))] * 3
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=readers, as_of=AS_OF)
+    assert r["source"] == "unavailable" and r["strict"] is None
+
+
+def test_readers_explanation_uses_the_llm_and_matches_the_vote():
+    readers = [_reader(GOOD), _reader(ONE_MISSING), _reader(ONE_MISSING)]
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=readers, as_of=AS_OF)
+    assert r["explanation"]["summary"]
+    assert any(q["need"] == "Snowflake" for q in r["requirements"])  # the shown run is one that matches the vote
+
+
+def test_without_readers_nothing_changes():
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD, ONE_MISSING, ONE_MISSING]), runs=3, as_of=AS_OF)
+    assert r["strict"] == PO and r["runs_used"] == 3
+
+
+def test_two_ai_readers_makes_the_asked_number_and_never_zero():
+    from ml.scoring.two_mode import two_ai_readers
+
+    assert len(two_ai_readers({}, 3)) == 3
+    assert len(two_ai_readers({}, 0)) == 1
