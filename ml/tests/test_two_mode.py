@@ -429,7 +429,9 @@ def test_strict_good_fit_needs_years_not_short():
     reqs = [req("Python", "used", "Built Python and SQL pipelines"), req("SQL", "owned", "Python and SQL pipelines")]
     short = run(facts(reqs, years={"asked": 5, "shown_by_dates": 3, "last_matching_job_end_year": 2026}))
     assert (short["strict"], short["non_strict"]) == (PO, PO)  # 3 of 5 years is under 70%, not under 50%
-    enough = run(facts(reqs, years={"asked": 5, "shown_by_dates": 4, "last_matching_job_end_year": 2026}))
+    slightly = run(facts(reqs, years={"asked": 5, "shown_by_dates": 4, "last_matching_job_end_year": 2026}))
+    assert (slightly["strict"], slightly["non_strict"]) == (PO, GO)  # strict holds the exact minimum
+    enough = run(facts(reqs, years={"asked": 5, "shown_by_dates": 5, "last_matching_job_end_year": 2026}))
     assert (enough["strict"], enough["non_strict"]) == (GO, GO)
 
 
@@ -437,3 +439,164 @@ def test_strict_is_never_above_lenient_for_short_years():
     reqs = [req("Python", "used", "Built Python and SQL pipelines")]
     r = run(facts(reqs, years={"asked": 10, "shown_by_dates": 6, "last_matching_job_end_year": 2026}))
     assert r["strict"] != GO and r["non_strict"] != GO
+
+
+def test_internship_profile_for_a_non_entry_job_is_strict_no_fit():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines")], role_jd="Senior data engineer")
+    resume = RESUME + " Software Engineering Intern 2021. Data Analyst Intern 2020."
+    r = bands_from_facts(f, resume, as_of=AS_OF)
+    assert r["strict"] == NO and any("internship" in w for w in r["why"])
+
+
+def test_internship_profile_is_fine_for_an_entry_level_job():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines")], role_jd="Junior data analyst")
+    resume = RESUME + " Software Engineering Intern 2021. Data Analyst Intern 2020."
+    assert bands_from_facts(f, resume, as_of=AS_OF)["strict"] == GO
+
+
+def test_a_single_internship_mention_is_not_enough():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines")], role_jd="Senior data engineer")
+    assert bands_from_facts(f, RESUME + " Data Analyst Intern 2020.", as_of=AS_OF)["strict"] == GO
+
+
+def test_rc_most_required_items_missing_is_strict_no_fit():
+    reqs = [req("Python", "used", "Built Python and SQL pipelines"), req("Kafka", "none", core=False)]
+    assert run(facts(reqs))["strict"] == PO
+    assert run(facts(reqs, musts_total=5, musts_missing=3))["strict"] == NO
+
+
+def test_rc_needs_at_least_three_required_items_and_the_facts():
+    reqs = [req("Python", "used", "Built Python and SQL pipelines"), req("Kafka", "none", core=False)]
+    assert run(facts(reqs, musts_total=2, musts_missing=2))["strict"] == PO
+    assert run(facts(reqs, musts_total=5, musts_missing=2))["strict"] == PO
+
+
+def test_ra_working_now_in_adjacent_technical_role_with_close_skill_is_lenient_potential():
+    reqs = [req("Snowflake", "none", close_skill="SQL"), req("Python", "none"), req("Airflow", "none")]
+    base = run(facts(reqs))
+    assert base["non_strict"] == NO
+    r = run(facts(reqs, currently_employed=True, adjacent_technical_active=True))
+    assert r["non_strict"] == PO and r["strict"] == NO
+
+
+# ---- vote of several readers (different AIs) -------------------------------------------------------------------
+
+def _reader(answer):
+    """One reader: answers the facts prompt with `answer` (a facts dict, or an Exception to raise)."""
+    def ask(system, user):
+        if isinstance(answer, Exception):
+            raise answer
+        return _json.dumps(answer)
+    return ask
+
+
+def test_readers_vote_takes_the_majority_band():
+    readers = [_reader(GOOD), _reader(ONE_MISSING), _reader(ONE_MISSING)]
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=readers, as_of=AS_OF)
+    assert r["strict"] == PO and r["runs_used"] == 3 and r["confidence"] == "medium"
+
+
+def test_readers_all_agree_is_high_confidence():
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=[_reader(GOOD)] * 3, as_of=AS_OF)
+    assert (r["strict"], r["non_strict"]) == (GO, GO) and r["confidence"] == "high"
+
+
+def test_a_failing_reader_is_skipped_and_the_others_still_vote():
+    readers = [_reader(RuntimeError("down")), _reader(GOOD), _reader(GOOD)]
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=readers, as_of=AS_OF)
+    assert r["strict"] == GO and r["runs_used"] == 2
+
+
+def test_all_readers_failing_is_unavailable_not_a_crash():
+    readers = [_reader(RuntimeError("down"))] * 3
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=readers, as_of=AS_OF)
+    assert r["source"] == "unavailable" and r["strict"] is None
+
+
+def test_readers_explanation_uses_the_llm_and_matches_the_vote():
+    readers = [_reader(GOOD), _reader(ONE_MISSING), _reader(ONE_MISSING)]
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD]), readers=readers, as_of=AS_OF)
+    assert r["explanation"]["summary"]
+    assert any(q["need"] == "Snowflake" for q in r["requirements"])  # the shown run is one that matches the vote
+
+
+def test_without_readers_nothing_changes():
+    r = analyze_two_mode(RESUME, JD, llm=fake_llm([GOOD, ONE_MISSING, ONE_MISSING]), runs=3, as_of=AS_OF)
+    assert r["strict"] == PO and r["runs_used"] == 3
+
+
+def test_two_ai_readers_makes_the_asked_number_and_never_zero():
+    from ml.scoring.two_mode import two_ai_readers
+
+    assert len(two_ai_readers({}, 3)) == 3
+    assert len(two_ai_readers({}, 0)) == 1
+
+
+# ---- retry once when half of the quotes cannot be verified ------------------------------------------------------
+
+BAD_QUOTES = facts([req("Python", "used", "I wrote lots of Python code daily"), req("SQL", "owned", "Expert in SQL databases always")])
+
+
+def _sequence_llm(answers):
+    """Answers the facts prompt from `answers` in order (the last one repeats) and counts the calls."""
+    state = {"i": 0}
+
+    def llm(system, user):
+        if system != PROMPT_V5:
+            raise RuntimeError("explain down")
+        a = answers[min(state["i"], len(answers) - 1)]
+        state["i"] += 1
+        return _json.dumps(a)
+
+    llm.state = state
+    return llm
+
+
+def test_half_the_quotes_unverified_asks_again_and_keeps_the_better_answer():
+    llm = _sequence_llm([BAD_QUOTES, GOOD])
+    r = analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
+    assert llm.state["i"] == 2 and r["unverified_quotes"] == 0 and (r["strict"], r["non_strict"]) == (GO, GO)
+
+
+def test_retry_that_is_no_better_keeps_the_first_answer():
+    llm = _sequence_llm([BAD_QUOTES, BAD_QUOTES])
+    r = analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
+    assert llm.state["i"] == 2 and r["unverified_quotes"] == 2
+
+
+def test_good_quotes_do_not_trigger_a_second_call():
+    llm = _sequence_llm([GOOD])
+    analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
+    assert llm.state["i"] == 1
+
+
+def test_a_single_unverified_quote_out_of_many_is_not_retried():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines"), req("SQL", "owned", "Python and SQL pipelines"),
+               req("Airflow", "used", "Developed Power BI reports and Airflow scheduling scripts"),
+               req("Power BI", "used", "invented words that are not here at all")])
+    llm = _sequence_llm([f])
+    analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
+    assert llm.state["i"] == 1
+
+
+# ---- strict holds the exact minimum years ----------------------------------------------------------------------
+
+def _years(asked, shown):
+    return facts([req("Python", "used", "Built Python and SQL pipelines")],
+                 years={"asked": asked, "shown_by_dates": shown, "last_matching_job_end_year": 2026})
+
+
+def test_a_few_months_short_is_strict_potential_but_lenient_good():
+    r = run(_years(7, 6.4))
+    assert (r["strict"], r["non_strict"]) == (PO, GO)
+    assert any("below the ask" in w for w in r["why"])
+
+
+def test_exactly_the_asked_years_is_good_in_both():
+    r = run(_years(5, 5))
+    assert (r["strict"], r["non_strict"]) == (GO, GO)
+
+
+def test_no_years_asked_does_not_hold_strict_back():
+    r = run(_years(None, 1))
+    assert r["strict"] == GO

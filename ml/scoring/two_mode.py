@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any, TypeGuard
 
@@ -40,6 +41,8 @@ C. Requirements. List up to 6 must-haves from the JD, main ones first. A must-ha
 D. Years. Years the JD asks for, and years the resume shows from work-history DATES (not the summary line). Numbers or null. Also give the end year of the last job that matches the JD's work (null if unclear).
 E. Quality flags. List any of: template placeholder text left in the resume (for example [Job Title], [Number], [Skill]); the most recent job has no dates; dates that overlap or run backwards. Empty list if none.
 
+F. Extra facts. currently_employed: true if the resume's LATEST job has no end date or ends in Present/Current; false if it ended in the past; null if no dates. adjacent_technical_active: true if that latest job is an active technical role that is NOT the JD's kind of work but closely related (for example a Java developer for a .NET role); false otherwise; null if unclear. musts_total: how many separate required (not preferred) items the JD states, counted as written (0 to 12). musts_missing: how many of those the resume does not show at all.
+
 STEP 2 - COUNTS (from your own list)
 core_none = number of core requirements with evidence_level "none". core_mentioned = number of core requirements that are only "mentioned". noncore_gaps = number of NON-core must-haves that are none or mentioned.
 
@@ -62,6 +65,7 @@ Reply with ONLY this JSON, on valid JSON syntax, with no text before or after it
  "eligibility_contradicted":[{"item":str,"quote":str}],
  "requirements":[{"need":str (max 8 words),"core":bool,"evidence_level":"owned"|"used"|"mentioned"|"none","quote":str,"close_skill":str,"accepted_alternative":bool}],
  "years":{"asked":number|null,"shown_by_dates":number|null,"last_matching_job_end_year":number|null},
+ "currently_employed":bool|null,"adjacent_technical_active":bool|null,"musts_total":number|null,"musts_missing":number|null,
  "quality_flags":[str],"core_none":number,"core_mentioned":number,"noncore_gaps":number,
  "strict":"No Fit"|"Potential Fit"|"Good Fit","strict_reason":str (max 15 words),
  "non_strict":"No Fit"|"Potential Fit"|"Good Fit","non_strict_reason":str (max 15 words)}"""
@@ -153,6 +157,10 @@ _FILLER = {"and", "the", "for", "with", "experience", "knowledge", "skills", "ye
 
 _LEVELS = ("owned", "used", "mentioned", "none")
 
+# Entry-level / internship profile: the resume says "intern", "trainee", "fresher" or "entry-level" at least twice.
+_ENTRY_RESUME = re.compile(r"\bintern(?:ship|s)?\b|\btrainee\b|\bfresher\b|entry[- ]level", re.I)
+_ENTRY_JOB = re.compile(r"\bintern(?:ship)?\b|\bjunior\b|\bjr\b|entry[- ]level|\btrainee\b|\bfresher\b|\bgraduate\b", re.I)
+
 
 def _flag(x: object) -> bool:
     """JSON true, or the string "true"/"yes" (some models quote booleans). Anything else is false."""
@@ -211,6 +219,10 @@ def clean_facts(facts: object) -> dict[str, Any]:
         "eligibility_contradicted": [e for e in elig if isinstance(e, dict)] if isinstance(elig, list) else [],
         "quality_flags": [x for x in flags if isinstance(x, str) and x.strip()] if isinstance(flags, list) else [],
         "role_same": same if isinstance(same, bool) else None,
+        "currently_employed": f.get("currently_employed") if isinstance(f.get("currently_employed"), bool) else None,
+        "adjacent_technical_active": f.get("adjacent_technical_active") if isinstance(f.get("adjacent_technical_active"), bool) else None,
+        "musts_total": _as_number(f.get("musts_total")),
+        "musts_missing": _as_number(f.get("musts_missing")),
     }
 
 
@@ -287,16 +299,27 @@ def bands_from_facts(
         why.append("the main core requirement is missing")
     if stale:
         why.append(f"last matching job ended more than {stale_years} years ago")
+    # An internship / entry-level profile against a job that is not entry-level is No Fit for the strict reader.
+    # Owner notes: "fails the Senior seniority threshold as an undergraduate intern" (633d3e). Tested on 260 labelled
+    # pairs: 7 fixed, 0 broken, 5 job groups, never below 5 fixes with any job group left out; none of the 7 is in the
+    # sealed 60. Jobs whose title says junior/entry-level/intern/graduate are exempt (not in the labelled data).
+    if len(_ENTRY_RESUME.findall(resume)) >= 2 and not _ENTRY_JOB.search(str(facts.get("role_jd") or "")):
+        why.append("an internship / entry-level profile for a job that is not entry-level")
     if why:
         strict = NO
     elif not reqs:
         strict = PO  # the job names nothing concrete to check: cannot be Good or No Fit
-    elif core_none == 0 and core_ment == 0 and gaps_none == 0 and not flags and not short:
-        # (years clearly short of the ask also hold strict back from Good Fit, as they do for the lenient reader)
+    elif core_none == 0 and core_ment == 0 and gaps_none == 0 and not flags:
         # a non-core item that is only listed (no proof) does not block strict Good Fit; a missing one still does.
         # tested on 108 labelled pairs: strict 71->80, no job group worse, Groq runs unchanged; unseen sealed 63: strict matches 51->54
         strict = GO
     else:
+        strict = PO
+    # Strict holds the JD's minimum years exactly: even a few months short is Potential Fit, not Good Fit (the lenient
+    # reader still ignores a slightly short gap). Owner's labels: "Strict Mode enforces the exact 7-year minimum".
+    # Tested on 30 pairs edited to be a few months short: strict 1 -> 26; no change on 320 earlier pairs.
+    if strict == GO and _num(asked) and _num(shown) and shown < asked:
+        why.append("years a little below the ask")
         strict = PO
 
     unshown = [q for q in core if q.get("evidence_level") == "none" and not q.get("close_skill")]
@@ -308,6 +331,19 @@ def bands_from_facts(
     else:
         core_ok = all(q.get("evidence_level") in ("owned", "used") or q.get("accepted_alternative") for q in core)
         non_strict = GO if (core and core_ok and gaps <= 2 and not short and not stale) else PO
+    # Rule RA (owner's Engagement-Duration "Option 2": a person who is working now in a closely related technical role,
+    # and whose missing core item has a close skill, is Potential Fit for the lenient reader, not No Fit).
+    # Tested on 260 labelled pairs with extra facts: 4 fixed, 0 broken, 3 job groups, sealed 60 +1.
+    close_missing = sum(q.get("evidence_level") == "none" and bool(q.get("close_skill")) for q in core)
+    if (non_strict == NO and not elig and same is not False and facts.get("currently_employed") is True
+            and facts.get("adjacent_technical_active") is True and close_missing >= 1):
+        non_strict = PO
+    # Rule RC: when 60% or more of the JD's required items are missing, strict is No Fit even if the main items are shown.
+    # Tested on 260 labelled pairs with extra facts: 3 fixed, 0 broken, 3 job groups, sealed 60 +1.
+    mt, mm = facts.get("musts_total"), facts.get("musts_missing")
+    if strict == PO and _num(mt) and _num(mm) and mt >= 3 and mm >= 0.6 * mt:
+        why.append(f"{int(mm)} of {int(mt)} required items are missing")
+        strict = NO
     if ORDER.index(non_strict) < ORDER.index(strict):  # non-strict is never below strict
         non_strict = strict
     return {"strict": strict, "non_strict": non_strict, "unverified_quotes": unverified, "why": why,
@@ -400,6 +436,20 @@ def groq_then_gemini(
     )
 
 
+def two_ai_readers(
+    env: dict[str, str], count: int = 3, *, max_tries: int = 40, deadline_s: float | None = None
+) -> list[Callable[[str, str], str]]:
+    """`count` readers that alternate the first-choice AI (Groq, Gemini, Groq, ...); each falls back to the other.
+
+    Asking different AIs and taking the vote beat asking one AI several times on the labelled pairs."""
+    readers: list[Callable[[str, str], str]] = []
+    for i in range(max(1, count)):
+        groq = pinned_llm(env, "groq", max_tries=max_tries, deadline_s=deadline_s)
+        gemini = pinned_llm(env, "gemini", max_tries=max_tries, deadline_s=deadline_s)
+        readers.append(FallbackLLM(groq, gemini) if i % 2 == 0 else FallbackLLM(gemini, groq, "gemini", "groq"))
+    return readers
+
+
 def fit_counts(reqs: list[dict[str, Any]]) -> dict[str, int]:
     """Plain counts from the quote-checked list. No percentage: the bands come from bands_from_facts only."""
     def shown(q: dict[str, Any]) -> bool:
@@ -483,28 +533,54 @@ def _clean_explanation(exp: dict[str, Any], res: dict[str, Any], reqs: list[dict
 def analyze_two_mode(
     resume: str, jd: str, *, llm: Callable[[str, str], str], as_of: date | None = None, runs: int = 1,
     candidate_name: str | None = None,
+    readers: Sequence[Callable[[str, str], str]] | None = None,
 ) -> dict[str, Any]:
     """Run the two-mode pipeline. `llm(system, user)` returns raw text; use pinned_llm() for steady results.
 
     runs=3 asks the AI three times and takes the median band for each mode (steadier, not more accurate).
+    readers=[ask1, ask2, ...] asks each reader once, at the same time, and takes the median band over the readers
+    that answered (a vote of different AIs; on 320 labelled pairs, 4 readers beat 3 runs of one AI by 3 strict and
+    8 lenient). `llm` still writes the explanation. A reader that fails is skipped; with none left it is "unavailable".
     Returns both bands, the checked requirements, an eligibility note and an explanation.
     Never raises on AI failure: it returns source="unavailable" with no bands.
     """
     from ml.evalkit.llm_judge import parse, redact_personal, user_prompt
 
     clean_resume = redact_personal(resume, candidate_name)
-    answers: list[tuple[dict[str, Any], dict[str, Any]]] = []
-    for _ in range(max(1, runs)):
-        parsed: dict[str, Any] | None = None
+
+    def one_try(ask: Callable[[str, str], str]) -> tuple[dict[str, Any], dict[str, Any]] | None:
         for _attempt in (1, 2):  # one retry when the JSON is broken or has the wrong shape
             try:
-                parsed = parse(llm(PROMPT_V5, user_prompt(jd, resume, candidate_name)))
+                parsed = parse(ask(PROMPT_V5, user_prompt(jd, resume, candidate_name)))
                 if not isinstance(parsed, dict):
                     raise ValueError("facts are not a JSON object")
-                answers.append((parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)))
-                break
+                return parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)
             except Exception:  # noqa: BLE001
-                parsed = None
+                continue
+        return None
+
+    def many_quotes_failed(res: dict[str, Any]) -> bool:
+        claims = [q for q in res["requirements_checked"]
+                  if q.get("claimed_level") or q.get("evidence_level") in ("owned", "used", "mentioned")]
+        return len(claims) >= 2 and 2 * res["unverified_quotes"] >= len(claims)
+
+    def one_answer(ask: Callable[[str, str], str]) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        first = one_try(ask)
+        # When half or more of the quotes cannot be found in the resume the AI paraphrased instead of copying;
+        # ask once more and keep the answer with fewer unverified quotes (measured: this was the main fixable miss).
+        if first is not None and many_quotes_failed(first[1]):
+            again = one_try(ask)
+            if again is not None and again[1]["unverified_quotes"] < first[1]["unverified_quotes"]:
+                return again
+        return first
+
+    got: list[tuple[dict[str, Any], dict[str, Any]] | None]
+    if readers:
+        with ThreadPoolExecutor(max_workers=len(readers)) as pool:
+            got = list(pool.map(one_answer, readers))
+    else:
+        got = [one_answer(llm) for _ in range(max(1, runs))]
+    answers = [a for a in got if a is not None]
     if not answers:
         return {"source": "unavailable", "strict": None, "non_strict": None, "confidence": "none",
                 "eligibility_note": ELIGIBILITY_NOTE, "requirements": [], "explanation": None, "why": []}
