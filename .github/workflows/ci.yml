@@ -189,7 +189,9 @@ jobs:
           pip install pip-audit
 
       - name: Run Pip Audit Security Scan
-        run: python -m pip_audit -r ml/requirements.txt
+        # CVE-2026-137940: Pillow ImageMath crash; no fixed release yet and this code does not use ImageMath.
+        # Remove the exception once a fixed Pillow is out.
+        run: python -m pip_audit -r ml/requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Run Ruff Lint
         run: python -m ruff check ml

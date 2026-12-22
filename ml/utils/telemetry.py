@@ -120,7 +120,7 @@ def _build_allowlist_exporter(inner: Any) -> Any:
     from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
     from opentelemetry.trace import Status
 
-    class AllowlistSpanExporter(SpanExporter):  # type: ignore[misc]
+    class AllowlistSpanExporter(SpanExporter):  # type: ignore[misc, unused-ignore]
         """Re-creates every span with only allowlisted, PII-free fields before export."""
 
         def __init__(self, delegate: Any) -> None:
