@@ -513,3 +513,50 @@ def test_two_ai_readers_makes_the_asked_number_and_never_zero():
 
     assert len(two_ai_readers({}, 3)) == 3
     assert len(two_ai_readers({}, 0)) == 1
+
+
+# ---- retry once when half of the quotes cannot be verified ------------------------------------------------------
+
+BAD_QUOTES = facts([req("Python", "used", "I wrote lots of Python code daily"), req("SQL", "owned", "Expert in SQL databases always")])
+
+
+def _sequence_llm(answers):
+    """Answers the facts prompt from `answers` in order (the last one repeats) and counts the calls."""
+    state = {"i": 0}
+
+    def llm(system, user):
+        if system != PROMPT_V5:
+            raise RuntimeError("explain down")
+        a = answers[min(state["i"], len(answers) - 1)]
+        state["i"] += 1
+        return _json.dumps(a)
+
+    llm.state = state
+    return llm
+
+
+def test_half_the_quotes_unverified_asks_again_and_keeps_the_better_answer():
+    llm = _sequence_llm([BAD_QUOTES, GOOD])
+    r = analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
+    assert llm.state["i"] == 2 and r["unverified_quotes"] == 0 and (r["strict"], r["non_strict"]) == (GO, GO)
+
+
+def test_retry_that_is_no_better_keeps_the_first_answer():
+    llm = _sequence_llm([BAD_QUOTES, BAD_QUOTES])
+    r = analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
+    assert llm.state["i"] == 2 and r["unverified_quotes"] == 2
+
+
+def test_good_quotes_do_not_trigger_a_second_call():
+    llm = _sequence_llm([GOOD])
+    analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
+    assert llm.state["i"] == 1
+
+
+def test_a_single_unverified_quote_out_of_many_is_not_retried():
+    f = facts([req("Python", "used", "Built Python and SQL pipelines"), req("SQL", "owned", "Python and SQL pipelines"),
+               req("Airflow", "used", "Developed Power BI reports and Airflow scheduling scripts"),
+               req("Power BI", "used", "invented words that are not here at all")])
+    llm = _sequence_llm([f])
+    analyze_two_mode(RESUME, JD, llm=llm, as_of=AS_OF)
+    assert llm.state["i"] == 1

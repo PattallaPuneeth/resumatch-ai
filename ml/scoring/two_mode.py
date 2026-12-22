@@ -540,7 +540,7 @@ def analyze_two_mode(
     from ml.evalkit.llm_judge import parse, redact, user_prompt
 
     clean_resume = redact(resume)
-    def one_answer(ask: Callable[[str, str], str]) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    def one_try(ask: Callable[[str, str], str]) -> tuple[dict[str, Any], dict[str, Any]] | None:
         for _attempt in (1, 2):  # one retry when the JSON is broken or has the wrong shape
             try:
                 parsed = parse(ask(PROMPT_V5, user_prompt(jd, resume)))
@@ -550,6 +550,21 @@ def analyze_two_mode(
             except Exception:  # noqa: BLE001
                 continue
         return None
+
+    def many_quotes_failed(res: dict[str, Any]) -> bool:
+        claims = [q for q in res["requirements_checked"]
+                  if q.get("claimed_level") or q.get("evidence_level") in ("owned", "used", "mentioned")]
+        return len(claims) >= 2 and 2 * res["unverified_quotes"] >= len(claims)
+
+    def one_answer(ask: Callable[[str, str], str]) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        first = one_try(ask)
+        # When half or more of the quotes cannot be found in the resume the AI paraphrased instead of copying;
+        # ask once more and keep the answer with fewer unverified quotes (measured: this was the main fixable miss).
+        if first is not None and many_quotes_failed(first[1]):
+            again = one_try(ask)
+            if again is not None and again[1]["unverified_quotes"] < first[1]["unverified_quotes"]:
+                return again
+        return first
 
     got: list[tuple[dict[str, Any], dict[str, Any]] | None]
     if readers:
