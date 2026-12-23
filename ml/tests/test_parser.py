@@ -1,5 +1,7 @@
 import os
 import tempfile
+import threading
+import time
 from collections.abc import Generator
 
 import docx
@@ -7,6 +9,8 @@ import fitz
 import pytest
 from PIL import Image, ImageDraw
 
+from ml.config import settings
+from ml.pipelines.intake import parser
 from ml.pipelines.intake.exceptions import (
     CorruptFileError,
     EncryptedPdfError,
@@ -220,6 +224,57 @@ def test_scanned_pdf_triggers_ocr(temp_dir: str) -> None:
     assert result.extraction_method == "OCR"
     assert result.parsing_metadata["is_ocr_required"] is True
     assert "Edison" in result.raw_text
+
+
+def test_ocr_keeps_page_order_and_limits_pages_in_flight(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pages finish out of order, yet the text stays in page order and rendering is bounded."""
+    caller = threading.get_ident()
+    lock = threading.Lock()
+    in_flight = 0
+    peak = 0
+    render_threads: set[int] = set()
+
+    def fake_render(page: fitz.Page) -> bytes:
+        nonlocal in_flight, peak
+        render_threads.add(threading.get_ident())
+        with lock:
+            in_flight += 1
+            peak = max(peak, in_flight)
+        return str(page.number).encode()
+
+    def fake_ocr(img_bytes: bytes) -> str:
+        nonlocal in_flight
+        # Even pages are slower, so odd pages finish first
+        time.sleep(0.1 if int(img_bytes) % 2 == 0 else 0.0)
+        with lock:
+            in_flight -= 1
+        return f"page {img_bytes.decode()}"
+
+    monkeypatch.setattr(settings, "ocr_page_workers", 2)
+    monkeypatch.setattr(settings, "ocr_max_pages", 5)
+    monkeypatch.setattr(parser, "_render_page_png", fake_render)
+    monkeypatch.setattr(parser, "_ocr_png", fake_ocr)
+    with fitz.open() as doc:
+        for _ in range(7):
+            doc.new_page()
+        text = parser._run_pdf_ocr(doc)
+
+    assert text == "\n\n".join(f"page {i}" for i in range(5))
+    assert peak == 2
+    # PyMuPDF is not thread-safe: every page must be rendered in the calling thread
+    assert render_threads == {caller}
+
+
+def test_ocr_page_failure_is_raised(monkeypatch: pytest.MonkeyPatch) -> None:
+    def failing_ocr(img_bytes: bytes) -> str:
+        raise RuntimeError("tesseract failed")
+
+    monkeypatch.setattr(parser, "_ocr_png", failing_ocr)
+    with fitz.open() as doc:
+        for _ in range(3):
+            doc.new_page()
+        with pytest.raises(RuntimeError, match="tesseract failed"):
+            parser._run_pdf_ocr(doc)
 
 
 def test_scanned_pdf_defers_ocr_when_not_allowed(temp_dir: str) -> None:

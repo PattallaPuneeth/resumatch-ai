@@ -281,6 +281,8 @@ services:
       # One OpenMP thread per Tesseract process. Without it each OCR process spins on every core and
       # two concurrent scans on 4 vCPUs stall for minutes (docs/PERFORMANCE.md, Finding 2).
       OMP_THREAD_LIMIT: "1"
+      # Pages of one scan read at the same time (one Tesseract process each)
+      OCR_PAGE_WORKERS: ${OCR_PAGE_WORKERS:-2}
       # 0 = torch default; see ml/config.py torch_num_threads
       TORCH_NUM_THREADS: ${TORCH_NUM_THREADS:-0}
       S3_REGION: us-east-1

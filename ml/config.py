@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     # calls can run at once in one worker, so a cap avoids oversubscribing the CPUs.
     torch_num_threads: int = Field(default=0, ge=0, le=64, alias="TORCH_NUM_THREADS")
     ocr_max_pages: int = Field(default=5, alias="OCR_MAX_PAGES")
+    # Pages of one scan read at the same time; each page is its own Tesseract process
+    ocr_page_workers: int = Field(default=2, ge=1, le=16, alias="OCR_PAGE_WORKERS")
     ocr_min_chars: int = Field(default=200, alias="OCR_MIN_CHARS")
     ocr_alphanumeric_threshold: float = Field(default=0.50, alias="OCR_ALPHANUMERIC_THRESHOLD")
     max_resume_pages: int = Field(default=20, alias="MAX_RESUME_PAGES")

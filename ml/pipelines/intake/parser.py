@@ -2,7 +2,9 @@ import io
 import os
 import re
 import zipfile
+from collections import deque
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import docx
 import fitz  # PyMuPDF
@@ -137,32 +139,43 @@ def _extract_pdf_blocks(doc: fitz.Document) -> tuple[str, bool, bool, set[str]]:
     return full_text, has_multi_column, has_header_footer, fonts_detected
 
 
+def _render_page_png(page: fitz.Page) -> bytes:
+    """Renders one page at the configured DPI, capping the longest side at 4096px."""
+    zoom = settings.ocr_dpi / 72.0
+    max_pixel_dim = 4096.0
+    calc_width = page.rect.width * zoom
+    calc_height = page.rect.height * zoom
+    if calc_width > max_pixel_dim or calc_height > max_pixel_dim:
+        zoom *= min(max_pixel_dim / calc_width, max_pixel_dim / calc_height)
+    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+    return bytes(pix.tobytes("png"))
+
+
+def _ocr_png(img_bytes: bytes) -> str:
+    """Runs Tesseract (a separate process) on one rendered page."""
+    with Image.open(io.BytesIO(img_bytes)) as image:
+        return str(pytesseract.image_to_string(image, lang="eng")).strip()
+
+
 def _run_pdf_ocr(doc: fitz.Document) -> str:
-    """Renders PDF pages to pixmaps and extracts text via Tesseract OCR."""
+    """
+    Renders PDF pages and extracts their text via Tesseract, up to ocr_page_workers at a time.
+
+    PyMuPDF is not thread-safe, so pages are rendered here in the calling thread and only the
+    Tesseract step runs in the pool. A page is rendered only when a slot is free, so at most
+    ocr_page_workers page images are in memory. Text is returned in page order.
+    """
     ocr_pages_text: list[str] = []
     max_pages = min(len(doc), settings.ocr_max_pages)
+    workers = settings.ocr_page_workers
 
-    for page_idx in range(max_pages):
-        page = doc[page_idx]
-        page_rect = page.rect
-        # Render page using configured DPI, capping maximum pixel dimension to 4096px
-        zoom = settings.ocr_dpi / 72.0
-        max_pixel_dim = 4096.0
-        calc_width = page_rect.width * zoom
-        calc_height = page_rect.height * zoom
-        if calc_width > max_pixel_dim or calc_height > max_pixel_dim:
-            scale = min(max_pixel_dim / calc_width, max_pixel_dim / calc_height)
-            zoom = zoom * scale
-        mat = fitz.Matrix(zoom, zoom)
-        pix = page.get_pixmap(matrix=mat, alpha=False)
-
-        # Convert to PIL Image
-        img_bytes = pix.tobytes("png")
-        image = Image.open(io.BytesIO(img_bytes))
-
-        # Run Tesseract OCR
-        page_text = pytesseract.image_to_string(image, lang="eng")
-        ocr_pages_text.append(page_text.strip())
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="ocr-page") as pool:
+        pending: deque[Future[str]] = deque()
+        for page_idx in range(max_pages):
+            if len(pending) >= workers:
+                ocr_pages_text.append(pending.popleft().result())
+            pending.append(pool.submit(_ocr_png, _render_page_png(doc[page_idx])))
+        ocr_pages_text.extend(future.result() for future in pending)
 
     return "\n\n".join(p for p in ocr_pages_text if p)
 
