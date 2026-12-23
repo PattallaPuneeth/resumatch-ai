@@ -19,6 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any, TypeGuard
 
+from ml.scoring.improve_plan import build_plan
+
 NO, PO, GO = "No Fit", "Potential Fit", "Good Fit"
 ORDER = (NO, PO, GO)
 
@@ -365,6 +367,11 @@ RULES
 - Lenient reader = accepts people who can learn quickly. Say what it decided and what it forgives (a close_skill or a small gap), only if the facts show it. If both bands are equal, say the two readers agree and why.
 - Name the missing core requirements in plain words. If quote_verified is false, say that item could not be confirmed.
 - one_change: the single most useful change that, per the facts, could raise a band (for example show a missing core requirement in a real project the person truly has). Never suggest claiming skills the person lacks. If the strict band is already Good Fit, or no change is supported by the facts, return null.
+- fixes: one entry for EVERY requirement that is not shown (evidence_level none or mentioned, and no
+  accepted_alternative), core first, at most 6. need = copied exactly. do = 1-2 short sentences telling this person what
+  to change for this job; you may point to work shown in another requirement's verified quote. Say if you have done this,
+  and never tell them to claim it otherwise.
+- Never suggest adding a project, or changing dates, to make up missing years of experience.
 - not_checked: one honest sentence: eligibility rules (location, visa, clearance) are assumed met unless the resume says otherwise, plus anything unverified or unknown.
 - Never promise a result, an interview, or a hiring outcome. Never give a percentage.
 Reply with ONLY valid JSON, no text outside it, no double quotes inside strings:
@@ -375,6 +382,7 @@ Reply with ONLY valid JSON, no text outside it, no double quotes inside strings:
  "gaps": [{"need": str, "status": "missing"|"only listed"|"could not confirm", "core": bool}] (max 4, core first),
  "one_change": str or null,
  "tips": [str] (max 3, only things the person can truly do),
+ "fixes": [{"need": str, "do": str}],
  "not_checked": str}"""
 
 ELIGIBILITY_NOTE = (
@@ -617,6 +625,12 @@ def analyze_two_mode(
                        and q.get("evidence_level") in ("owned", "used")}
         exp["strengths"] = [s for s in exp.get("strengths") or [] if isinstance(s, dict) and s.get("quote") in ok_quotes]
         res["explanation"] = _clean_explanation(exp, res, reqs)
+        ai_fixes = exp.get("fixes")
     except Exception:  # noqa: BLE001
         res["explanation"] = _fallback_explanation(res, reqs)
+        ai_fixes = None
+    res["improve"] = build_plan(reqs, res["years"], ai_fixes)
+    # When years are the only gap, no edit or new project can close it: say the honest thing, not the AI's idea.
+    if res["improve"] and all(item["status"] == "years" for item in res["improve"]):
+        res["explanation"]["one_change"] = res["improve"][0]["do"]
     return res

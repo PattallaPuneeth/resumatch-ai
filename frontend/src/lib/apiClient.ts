@@ -279,6 +279,15 @@ export type FitBand = 'No Fit' | 'Potential Fit' | 'Good Fit';
 /** Strict and non-strict reading with a plain explanation (AI reads the facts, code sets the bands). */
 export interface TwoModeResult {
   source: 'two_mode';
+  improve?: Array<{
+    need: string;
+    priority: 'must-have' | 'good to have';
+    status: string;
+    now: string;
+    do: string;
+    where: string;
+    example: string | null;
+  }>;
   strict: FitBand;
   non_strict: FitBand;
   why: string[];
