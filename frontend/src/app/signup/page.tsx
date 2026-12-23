@@ -4,7 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/authContext';
-import { sanitizeNextRedirect, validateUsername, validatePassword } from '@/lib/authUtils';
+import { pageAfterLogin, validateUsername, validatePassword } from '@/lib/authUtils';
 import { ApiProblemError } from '@/lib/apiClient';
 import { Copy, Check, ArrowRight } from 'lucide-react';
 import { AuthFrame } from '@/components/AuthFrame';
@@ -25,7 +25,7 @@ function SignupForm() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [copiedCodes, setCopiedCodes] = useState(false);
 
-  const nextPath = sanitizeNextRedirect(searchParams.get('next'), '/dashboard');
+  const nextPath = pageAfterLogin(searchParams.get('next'));
 
   useEffect(() => {
     if (!isAuthLoading && isAuthenticated && !recoveryCodes) {

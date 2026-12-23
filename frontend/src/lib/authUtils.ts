@@ -93,3 +93,14 @@ export function sanitizeNextRedirect(rawNext: string | null | undefined, fallbac
 
   return trimmed;
 }
+
+/**
+ * Where to go after login or sign-up. The remembered page may belong to the account that just logged out
+ * on this device, so an admin page is only for the admin, and the admin has no user pages.
+ */
+export function pageAfterLogin(rawNext: string | null | undefined, role?: string): string {
+  const isAdmin = role === 'ADMIN';
+  const home = isAdmin ? '/admin' : '/dashboard';
+  const next = sanitizeNextRedirect(rawNext, home);
+  return /^\/admin(?=[/?#]|$)/.test(next) === isAdmin ? next : home;
+}

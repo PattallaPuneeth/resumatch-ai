@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeNextRedirect, validateUsername, validatePassword } from '../authUtils';
+import { pageAfterLogin, sanitizeNextRedirect, validateUsername, validatePassword } from '../authUtils';
 
 describe('Auth Utilities & Open-Redirect Defense', () => {
+  describe('pageAfterLogin', () => {
+    it('never sends a normal user to the admin page left behind by the admin', () => {
+      for (const next of ['/admin', '/admin/u1?page=2', '/admin?show=blocked']) {
+        expect(pageAfterLogin(next, 'CANDIDATE')).toBe('/dashboard');
+        expect(pageAfterLogin(next)).toBe('/dashboard');
+        expect(pageAfterLogin(next, 'ADMIN')).toBe(next);
+      }
+    });
+
+    it('sends the admin to the admin page, and a user back to where they were', () => {
+      expect(pageAfterLogin('/dashboard', 'ADMIN')).toBe('/admin');
+      expect(pageAfterLogin(null, 'ADMIN')).toBe('/admin');
+      expect(pageAfterLogin('/analyze?resumeId=a', 'CANDIDATE')).toBe('/analyze?resumeId=a');
+      expect(pageAfterLogin('/administration', 'CANDIDATE')).toBe('/administration');
+      expect(pageAfterLogin('//evil.example.com', 'ADMIN')).toBe('/admin');
+    });
+  });
+
   describe('sanitizeNextRedirect', () => {
     it('accepts valid same-origin relative paths', () => {
       expect(sanitizeNextRedirect('/dashboard')).toBe('/dashboard');

@@ -4,7 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/authContext';
-import { sanitizeNextRedirect } from '@/lib/authUtils';
+import { pageAfterLogin } from '@/lib/authUtils';
 import { ApiProblemError } from '@/lib/apiClient';
 import { AuthFrame } from '@/components/AuthFrame';
 import { Button } from '@/components/ui/Button';
@@ -24,8 +24,7 @@ function LoginForm() {
   const [lockoutSeconds, setLockoutSeconds] = useState<number | null>(null);
 
   const next = searchParams.get('next');
-  const homeFor = (role?: string) => sanitizeNextRedirect(next, role === 'ADMIN' ? '/admin' : '/dashboard');
-  const nextPath = homeFor(user?.role);
+  const nextPath = pageAfterLogin(next, user?.role);
 
   // Set document title
   useEffect(() => {
@@ -66,7 +65,7 @@ function LoginForm() {
 
     try {
       const signedIn = await login({ username: username.trim(), password });
-      router.push(homeFor(signedIn?.role));
+      router.push(pageAfterLogin(next, signedIn?.role));
     } catch (err: unknown) {
       if (err instanceof ApiProblemError) {
         if (err.status === 429) {
