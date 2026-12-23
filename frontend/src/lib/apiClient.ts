@@ -698,6 +698,9 @@ export async function singleFlightRefresh(): Promise<void> {
   return refreshPromise;
 }
 
+/** For calls that wait for an AI answer. Must stay longer than proxyTimeout in next.config.mjs. */
+export const AI_TIMEOUT_MS = 90_000;
+
 export interface RequestOptions extends RequestInit {
   timeoutMs?: number;
   _isRetry?: boolean;
@@ -948,6 +951,7 @@ export const apiClient = {
     getImprovements: (resumeId: string) =>
       apiClientRequest<ImprovementsResponse>(`/v1/resumes/${resumeId}/improvements`, {
         method: 'POST',
+        timeoutMs: AI_TIMEOUT_MS,
         body: JSON.stringify({}),
       }),
 
@@ -1016,6 +1020,7 @@ export const apiClient = {
     rewriteBullet: (params: RewriteBulletRequest) =>
       apiClientRequest<RewriterResponse>('/v1/rewriter/bullet', {
         method: 'POST',
+        timeoutMs: AI_TIMEOUT_MS,
         body: JSON.stringify(params),
       }),
   },

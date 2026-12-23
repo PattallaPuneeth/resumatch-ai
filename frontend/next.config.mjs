@@ -31,6 +31,9 @@ const nextConfig = {
   // Hides the round "N" button Next.js shows while developing
   devIndicators: false,
   output: 'standalone',
+  // The default is 30 s, which cut off slow AI answers. Each outer limit is longer than the one inside it:
+  // AI step 45 s < backend 60 s (ML_REQUEST_TIMEOUT_MS) < this proxy 75 s < browser 90 s (AI_TIMEOUT_MS).
+  experimental: { proxyTimeout: 75_000 },
   async rewrites() {
     return [
       {

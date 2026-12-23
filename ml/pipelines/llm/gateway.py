@@ -44,7 +44,6 @@ from ml.pipelines.llm.safety import (
     privacy_note,
 )
 from ml.utils.telemetry import record_llm_usage
-from pydantic import ValidationError
 
 logger = logging.getLogger("resumatch-llm-gateway")
 
@@ -116,11 +115,16 @@ class LLMGateway:
         self._disabled_until: dict[int, float] = {}
         # Per-process permanent disable (401/403/invalid model): tier_number -> bool
         self._permanently_disabled: dict[int, bool] = {}
+        # Keys a provider refused, and whose turn it is, so requests spread over all keys
+        self._refused_keys: set[tuple[int, str]] = set()
+        self._key_turn: dict[int, int] = {}
 
     def reset_state(self) -> None:
         """Resets cooldown and disabled states (useful for tests)."""
         self._disabled_until.clear()
         self._permanently_disabled.clear()
+        self._refused_keys.clear()
+        self._key_turn.clear()
 
     def _is_tier_available(self, tier: ProviderTierConfig, now: float) -> bool:
         if self._permanently_disabled.get(tier.tier, False):
@@ -279,8 +283,58 @@ class LLMGateway:
             sanitized = sanitized[:197] + "..."
         return error_code, sanitized
 
-    def _clean_json_output(self, raw_text: str) -> dict[str, Any]:
-        """Strips markdown code fences and parses JSON."""
+    async def _post(
+        self,
+        client: httpx.AsyncClient,
+        tier: ProviderTierConfig,
+        url: str,
+        headers: dict[str, str],
+        payload: dict[str, Any],
+        timeout_s: float,
+    ) -> httpx.Response:
+        """Sends one request, moving to the provider's next key when a key is refused or used up.
+
+        `timeout_s` covers all of it. httpx alone only limits the gap between two chunks, so a
+        provider that sends keep-alive bytes could hold a request far past its limit."""
+        end = time.monotonic() + timeout_s
+        keys = [k for k in tier.get_api_keys() if (tier.tier, k) not in self._refused_keys]
+        keys = keys or tier.get_api_keys()
+        turn = self._key_turn.get(tier.tier, 0) % len(keys)
+        self._key_turn[tier.tier] = turn + 1
+        refused: httpx.Response | None = None
+        used_up: httpx.Response | None = None
+        for key in keys[turn:] + keys[:turn]:
+            left = end - time.monotonic()
+            if left <= 0:
+                break
+            try:
+                response = await asyncio.wait_for(
+                    client.post(
+                        url,
+                        headers={**headers, "Authorization": f"Bearer {key}"},
+                        json=payload,
+                        timeout=left,
+                    ),
+                    left,
+                )
+            except TimeoutError as exc:
+                raise httpx.ReadTimeout(f"no full answer in {timeout_s:.0f}s") from exc
+            if response.status_code in (401, 403):
+                self._refused_keys.add((tier.tier, key))
+                refused = response
+            elif response.status_code == 429:
+                used_up = response
+            else:
+                return response
+        answer = used_up or refused
+        if answer is None:
+            raise httpx.ReadTimeout(f"no full answer in {timeout_s:.0f}s")
+        return answer
+
+    def _clean_json_output(self, raw_text: str | None) -> dict[str, Any]:
+        """Strips markdown code fences and parses JSON. Any unusable answer raises ValueError."""
+        if not isinstance(raw_text, str) or not raw_text.strip():
+            raise ValueError("the answer has no text")
         text = raw_text.strip()
         if text.startswith("```"):
             lines = text.splitlines()
@@ -401,11 +455,8 @@ class LLMGateway:
                 call_start = time.monotonic()
 
                 try:
-                    response = await client.post(
-                        endpoint_url,
-                        headers=headers,
-                        json=payload,
-                        timeout=call_timeout,
+                    response = await self._post(
+                        client, tier, endpoint_url, headers, payload, call_timeout
                     )
                     latency_ms = int((time.monotonic() - call_start) * 1000)
 
@@ -485,15 +536,15 @@ class LLMGateway:
                     response.raise_for_status()
                     res_json = response.json()
 
-                    choices = res_json.get("choices", [])
+                    choices = res_json.get("choices")
                     if not choices:
                         logger.warning("Tier %s returned empty choices list", tier.name)
                         continue
 
-                    raw_content = choices[0].get("message", {}).get("content", "")
-                    usage = res_json.get("usage", {})
-                    tokens_prompt = usage.get("prompt_tokens", 0)
-                    tokens_completion = usage.get("completion_tokens", 0)
+                    raw_content = (choices[0].get("message") or {}).get("content")
+                    usage = res_json.get("usage") or {}
+                    tokens_prompt = usage.get("prompt_tokens") or 0
+                    tokens_completion = usage.get("completion_tokens") or 0
                     record_llm_usage(
                         tier.provider,
                         model_id,
@@ -507,7 +558,7 @@ class LLMGateway:
                     try:
                         parsed_dict = self._clean_json_output(raw_content)
                         llm_resp = LLMAnalysisResponse.model_validate(parsed_dict)
-                    except (json.JSONDecodeError, ValidationError) as parse_err:
+                    except ValueError as parse_err:  # bad JSON, wrong shape or no text
                         logger.warning(
                             "Tier %s failed schema validation: %s. Switching to %s...",
                             tier.name,
@@ -576,6 +627,16 @@ class LLMGateway:
                         type(net_err).__name__,
                         elapsed_ms,
                         call_timeout,
+                        next_tier_name,
+                    )
+                    continue
+
+                except Exception as err:  # one provider's odd answer must never end the request
+                    logger.exception(
+                        "[LLM Failover] Tier %s gave an answer we could not use (%s). "
+                        "Switching to %s...",
+                        tier.name,
+                        type(err).__name__,
                         next_tier_name,
                     )
                     continue
@@ -675,11 +736,8 @@ class LLMGateway:
                 call_start = time.monotonic()
 
                 try:
-                    res = await client.post(
-                        endpoint_url,
-                        headers=headers,
-                        json=payload,
-                        timeout=call_timeout,
+                    res = await self._post(
+                        client, tier, endpoint_url, headers, payload, call_timeout
                     )
                     latency_ms = int((time.monotonic() - call_start) * 1000)
 
@@ -759,15 +817,15 @@ class LLMGateway:
                     res.raise_for_status()
 
                     res_json = res.json()
-                    choices = res_json.get("choices", [])
+                    choices = res_json.get("choices")
                     if not choices:
                         logger.warning("Tier %s returned empty choices list", tier.name)
                         continue
 
-                    raw_content = choices[0].get("message", {}).get("content", "")
-                    usage = res_json.get("usage", {})
-                    tokens_prompt = usage.get("prompt_tokens", 0)
-                    tokens_completion = usage.get("completion_tokens", 0)
+                    raw_content = (choices[0].get("message") or {}).get("content")
+                    usage = res_json.get("usage") or {}
+                    tokens_prompt = usage.get("prompt_tokens") or 0
+                    tokens_completion = usage.get("completion_tokens") or 0
                     record_llm_usage(
                         tier.provider,
                         model_id,
@@ -780,7 +838,7 @@ class LLMGateway:
                     try:
                         parsed_dict = self._clean_json_output(raw_content)
                         llm_resp = LLMRewriterResponse.model_validate(parsed_dict)
-                    except (json.JSONDecodeError, ValidationError) as parse_err:
+                    except ValueError as parse_err:  # bad JSON, wrong shape or no text
                         logger.warning(
                             "Tier %s failed schema validation: %s. Switching to %s...",
                             tier.name,
@@ -830,6 +888,16 @@ class LLMGateway:
                         type(net_err).__name__,
                         elapsed_ms,
                         call_timeout,
+                        next_tier_name,
+                    )
+                    continue
+
+                except Exception as err:  # one provider's odd answer must never end the request
+                    logger.exception(
+                        "[LLM Failover] Tier %s gave an answer we could not use (%s). "
+                        "Switching to %s...",
+                        tier.name,
+                        type(err).__name__,
                         next_tier_name,
                     )
                     continue
@@ -929,11 +997,8 @@ class LLMGateway:
                 call_start = time.monotonic()
 
                 try:
-                    res = await client.post(
-                        endpoint_url,
-                        headers=headers,
-                        json=payload,
-                        timeout=call_timeout,
+                    res = await self._post(
+                        client, tier, endpoint_url, headers, payload, call_timeout
                     )
                     latency_ms = int((time.monotonic() - call_start) * 1000)
 
@@ -1011,15 +1076,15 @@ class LLMGateway:
                     res.raise_for_status()
 
                     res_json = res.json()
-                    choices = res_json.get("choices", [])
+                    choices = res_json.get("choices")
                     if not choices:
                         logger.warning("Tier %s returned empty choices list", tier.name)
                         continue
 
-                    raw_content = choices[0].get("message", {}).get("content", "")
-                    usage = res_json.get("usage", {})
-                    tokens_prompt = usage.get("prompt_tokens", 0)
-                    tokens_completion = usage.get("completion_tokens", 0)
+                    raw_content = (choices[0].get("message") or {}).get("content")
+                    usage = res_json.get("usage") or {}
+                    tokens_prompt = usage.get("prompt_tokens") or 0
+                    tokens_completion = usage.get("completion_tokens") or 0
                     record_llm_usage(
                         tier.provider,
                         model_id,
@@ -1032,7 +1097,7 @@ class LLMGateway:
                     try:
                         parsed_dict = self._clean_json_output(raw_content)
                         llm_resp = LLMImprovementsOutput.model_validate(parsed_dict)
-                    except (json.JSONDecodeError, ValidationError) as parse_err:
+                    except ValueError as parse_err:  # bad JSON, wrong shape or no text
                         logger.warning(
                             "Tier %s failed schema validation: %s. Switching to %s...",
                             tier.name,
@@ -1082,6 +1147,16 @@ class LLMGateway:
                         type(net_err).__name__,
                         elapsed_ms,
                         call_timeout,
+                        next_tier_name,
+                    )
+                    continue
+
+                except Exception as err:  # one provider's odd answer must never end the request
+                    logger.exception(
+                        "[LLM Failover] Tier %s gave an answer we could not use (%s). "
+                        "Switching to %s...",
+                        tier.name,
+                        type(err).__name__,
                         next_tier_name,
                     )
                     continue

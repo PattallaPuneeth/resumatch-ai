@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -50,9 +51,18 @@ class ProviderTierConfig:
     env_key_var: str
     supports_json_mode: bool = True
 
+    def get_api_keys(self) -> list[str]:
+        """Every key set for this provider: NAME, then NAME1, NAME2, ... in number order.
+
+        The match reader accepts the same names, so one .env works for all AI steps."""
+        names = [k for k in os.environ if re.fullmatch(rf"{self.env_key_var}\d+", k)]
+        names.sort(key=lambda k: int(k[len(self.env_key_var):]))
+        values = (os.getenv(n, "").strip() for n in [self.env_key_var, *names])
+        return list(dict.fromkeys(v for v in values if v))
+
     def get_api_key(self) -> str | None:
-        val = os.getenv(self.env_key_var, "").strip()
-        return val if val else None
+        keys = self.get_api_keys()
+        return keys[0] if keys else None
 
     def get_base_url(self) -> str:
         """Returns LLM_BASE_URL_OVERRIDE (load-test mock only) or the provider's real endpoint."""

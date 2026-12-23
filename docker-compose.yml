@@ -195,7 +195,7 @@ services:
       S3_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      # Numbered keys (1..8) rotate for the two-mode AI step; the single names above also work.
+      # Numbered keys (1..16) take turns for every AI step; the single names above also work.
       GEMINI_API_KEY1: ${GEMINI_API_KEY1:-}
       GROQ_API_KEY1: ${GROQ_API_KEY1:-}
       GEMINI_API_KEY2: ${GEMINI_API_KEY2:-}
@@ -212,6 +212,22 @@ services:
       GROQ_API_KEY7: ${GROQ_API_KEY7:-}
       GEMINI_API_KEY8: ${GEMINI_API_KEY8:-}
       GROQ_API_KEY8: ${GROQ_API_KEY8:-}
+      GEMINI_API_KEY9: ${GEMINI_API_KEY9:-}
+      GROQ_API_KEY9: ${GROQ_API_KEY9:-}
+      GEMINI_API_KEY10: ${GEMINI_API_KEY10:-}
+      GROQ_API_KEY10: ${GROQ_API_KEY10:-}
+      GEMINI_API_KEY11: ${GEMINI_API_KEY11:-}
+      GROQ_API_KEY11: ${GROQ_API_KEY11:-}
+      GEMINI_API_KEY12: ${GEMINI_API_KEY12:-}
+      GROQ_API_KEY12: ${GROQ_API_KEY12:-}
+      GEMINI_API_KEY13: ${GEMINI_API_KEY13:-}
+      GROQ_API_KEY13: ${GROQ_API_KEY13:-}
+      GEMINI_API_KEY14: ${GEMINI_API_KEY14:-}
+      GROQ_API_KEY14: ${GROQ_API_KEY14:-}
+      GEMINI_API_KEY15: ${GEMINI_API_KEY15:-}
+      GROQ_API_KEY15: ${GROQ_API_KEY15:-}
+      GEMINI_API_KEY16: ${GEMINI_API_KEY16:-}
+      GROQ_API_KEY16: ${GROQ_API_KEY16:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       GROQ_MODEL_PRIMARY: ${GROQ_MODEL_PRIMARY:-}
@@ -273,7 +289,7 @@ services:
       S3_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      # Numbered keys (1..8) rotate for the two-mode AI step; the single names above also work.
+      # Numbered keys (1..16) take turns for every AI step; the single names above also work.
       GEMINI_API_KEY1: ${GEMINI_API_KEY1:-}
       GROQ_API_KEY1: ${GROQ_API_KEY1:-}
       GEMINI_API_KEY2: ${GEMINI_API_KEY2:-}
@@ -290,6 +306,22 @@ services:
       GROQ_API_KEY7: ${GROQ_API_KEY7:-}
       GEMINI_API_KEY8: ${GEMINI_API_KEY8:-}
       GROQ_API_KEY8: ${GROQ_API_KEY8:-}
+      GEMINI_API_KEY9: ${GEMINI_API_KEY9:-}
+      GROQ_API_KEY9: ${GROQ_API_KEY9:-}
+      GEMINI_API_KEY10: ${GEMINI_API_KEY10:-}
+      GROQ_API_KEY10: ${GROQ_API_KEY10:-}
+      GEMINI_API_KEY11: ${GEMINI_API_KEY11:-}
+      GROQ_API_KEY11: ${GROQ_API_KEY11:-}
+      GEMINI_API_KEY12: ${GEMINI_API_KEY12:-}
+      GROQ_API_KEY12: ${GROQ_API_KEY12:-}
+      GEMINI_API_KEY13: ${GEMINI_API_KEY13:-}
+      GROQ_API_KEY13: ${GROQ_API_KEY13:-}
+      GEMINI_API_KEY14: ${GEMINI_API_KEY14:-}
+      GROQ_API_KEY14: ${GROQ_API_KEY14:-}
+      GEMINI_API_KEY15: ${GEMINI_API_KEY15:-}
+      GROQ_API_KEY15: ${GROQ_API_KEY15:-}
+      GEMINI_API_KEY16: ${GEMINI_API_KEY16:-}
+      GROQ_API_KEY16: ${GROQ_API_KEY16:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       GROQ_MODEL_PRIMARY: ${GROQ_MODEL_PRIMARY:-}

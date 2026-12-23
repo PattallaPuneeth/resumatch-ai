@@ -1110,7 +1110,9 @@ async def _process_analysis(job: Job, token: str | None = None) -> dict[str, Any
                     fabricated_evidence_rate=exec_res.fabricated_rate,
                     injection_suspected=injection_suspected,
                 )
-            except LLMUnavailableError as unavail_err:
+            except Exception as unavail_err:  # the user still gets the match without the write-up
+                if not isinstance(unavail_err, LLMUnavailableError):
+                    logger.exception("AI write-up failed for resume %s", resume_id)
                 if require_llm:
                     raise RuntimeError(
                         f"REQUIRE_LLM=1 but all LLM tiers exhausted: {unavail_err}"
