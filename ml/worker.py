@@ -201,7 +201,7 @@ def shares_personal_info(resume_id: str) -> bool:
                     (resume_id,),
                 )
                 row = cur.fetchone()
-                return bool(row) and row[0] is True
+                return row is not None and row[0] is True
     except Exception:
         logger.warning("AI privacy choice unreadable for resume %s; hiding details", resume_id)
         return False

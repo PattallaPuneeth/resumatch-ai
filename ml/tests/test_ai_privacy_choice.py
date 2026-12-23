@@ -73,8 +73,8 @@ def _capture(service, method: str, call) -> tuple[str, str]:
 
 def rewriter(share: bool) -> tuple[str, str]:
     req = BulletRewriteRequest(
-        resumeId="r", originalBullet=BULLET, resumeRawText=RESUME,
-        candidateName=NAME, sharePersonalInfo=share,
+        resume_id="r", original_bullet=BULLET, resume_raw_text=RESUME,
+        candidate_name=NAME, share_personal_info=share,
     )
     return _capture(BulletRewriterService(), "execute_rewriter", lambda s: s.rewrite_bullet(req))
 
