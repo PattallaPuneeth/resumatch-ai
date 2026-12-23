@@ -25,7 +25,7 @@ const FAQ = [
   },
   {
     q: 'Is my resume safe?',
-    a: 'Your files are private to your account. We hide your name, phone, email and address before AI reads your resume, unless you choose to send them. You can change this in Account settings.',
+    a: 'Other users cannot see your files. We hide your name, phone, email and address before AI reads your resume, unless you choose to send them. You can change this in Account settings.',
   },
   {
     q: 'Can I delete my data?',

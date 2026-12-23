@@ -13,6 +13,7 @@ export type AuthAuditEvent =
   | 'RECOVERY_USED'
   | 'RECOVERY_CODES_REGENERATED'
   | 'AI_PERSONAL_INFO_CHOICE'
+  | 'ADMIN_VIEWED_USER'
   | 'ACCOUNT_DELETED';
 
 interface AuditOptions {

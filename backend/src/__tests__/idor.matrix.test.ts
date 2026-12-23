@@ -196,6 +196,8 @@ export const ROUTE_SECURITY_MATRIX: RouteMatrixEntry[] = [
   { method: 'POST', url: '/v1/resumes/:id/suggestions', isPublic: false, tenantBound: true },
 
   // Admin & Dead Letter Queue (DLQ) Management
+  { method: 'GET', url: '/v1/admin/users', isPublic: false },
+  { method: 'GET', url: '/v1/admin/users/:id', isPublic: false },
   { method: 'GET', url: '/v1/admin/dlq', isPublic: false },
   { method: 'GET', url: '/v1/admin/dlq/:queueName', isPublic: false },
   { method: 'POST', url: '/v1/admin/dlq/:queueName/retry', isPublic: false },

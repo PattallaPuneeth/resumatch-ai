@@ -72,6 +72,12 @@ const SECTIONS: LegalSection[] = [
     body: (
       <ul>
         <li>Other users cannot see your resumes, job posts or results.</li>
+        <li>
+          The person who runs this site can see your account details: your username, the name, email and phone number
+          found in your resumes, your file names, the job titles you added, your scores and your sign-in times. Each time
+          they open your details, it is written in the security log.
+        </li>
+        <li>The admin page does not show your password, the full text of your resume or the file itself.</li>
         <li>Files are in private storage. A download link works only for a short time.</li>
         <li>We do not show your resume to employers or recruiters.</li>
         <li>There are no ads and no ad tracking on this site.</li>

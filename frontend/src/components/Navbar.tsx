@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/lib/authContext';
-import { LayoutDashboard, User, LogOut, ScanText, Wand2, BookOpen } from 'lucide-react';
+import { LayoutDashboard, User, LogOut, ScanText, Wand2, BookOpen, Users } from 'lucide-react';
 import { LogoMark } from '@/components/ui/Logo';
 import { buttonClass } from '@/components/ui/buttonClass';
 
@@ -16,6 +16,9 @@ const NAV_LINKS = [
   { href: '/rules', label: 'Guidelines', Icon: BookOpen },
   { href: '/account', label: 'Account', Icon: User },
 ];
+
+/** The admin's menu. Guidelines makes room for it (it is still in the footer), so five tabs fit on a phone. */
+const ADMIN_LINKS = [{ href: '/admin', label: 'Admin', Icon: Users }, ...NAV_LINKS.filter((l) => l.href !== '/rules')];
 
 /** What a visitor sees before signing in */
 const SITE_LINKS = [
@@ -31,6 +34,8 @@ export function Navbar() {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const links = user?.role === 'ADMIN' ? ADMIN_LINKS : NAV_LINKS;
+  const isActive = (href: string) => pathname === href || (href === '/admin' && !!pathname?.startsWith('/admin/'));
 
   // The footer reserves this height so the tab bar never covers page content
   useEffect(() => {
@@ -59,8 +64,8 @@ export function Navbar() {
 
             {isAuthenticated && (
               <nav className="hidden items-center gap-1 md:flex" aria-label="Main Navigation">
-                {NAV_LINKS.map(({ href, label }) => {
-                  const active = pathname === href;
+                {links.map(({ href, label }) => {
+                  const active = isActive(href);
                   return (
                     <Link
                       key={href}
@@ -129,8 +134,8 @@ export function Navbar() {
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom,0px)] md:hidden"
         >
           <ul className="mx-auto grid h-16 max-w-md grid-cols-5">
-            {NAV_LINKS.map(({ href, label, Icon }) => {
-              const active = pathname === href;
+            {links.map(({ href, label, Icon }) => {
+              const active = isActive(href);
               return (
                 <li key={href}>
                   <Link

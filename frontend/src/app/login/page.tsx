@@ -15,7 +15,7 @@ import { PasswordInput } from '@/components/ui/PasswordInput';
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { user, login, isAuthenticated, isLoading: isAuthLoading } = useAuth();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -23,7 +23,9 @@ function LoginForm() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lockoutSeconds, setLockoutSeconds] = useState<number | null>(null);
 
-  const nextPath = sanitizeNextRedirect(searchParams.get('next'), '/dashboard');
+  const next = searchParams.get('next');
+  const homeFor = (role?: string) => sanitizeNextRedirect(next, role === 'ADMIN' ? '/admin' : '/dashboard');
+  const nextPath = homeFor(user?.role);
 
   // Set document title
   useEffect(() => {
@@ -63,8 +65,8 @@ function LoginForm() {
     setIsSubmitting(true);
 
     try {
-      await login({ username: username.trim(), password });
-      router.push(nextPath);
+      const signedIn = await login({ username: username.trim(), password });
+      router.push(homeFor(signedIn?.role));
     } catch (err: unknown) {
       if (err instanceof ApiProblemError) {
         if (err.status === 429) {

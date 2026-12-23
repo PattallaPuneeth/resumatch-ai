@@ -91,6 +91,57 @@ export interface AuthSuccessResponse {
   message?: string;
 }
 
+export type AdminSort = 'newest' | 'oldest' | 'most_resumes';
+
+export interface AdminUserRow {
+  id: string;
+  username: string | null;
+  name: string | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+  resumes: number;
+  jobs: number;
+  matches: number;
+  storageBytes: number;
+}
+
+export interface AdminUserList {
+  totals: { people: number; newThisWeek: number; resumes: number; jobs: number; matches: number };
+  matching: number;
+  offset: number;
+  limit: number;
+  users: AdminUserRow[];
+}
+
+export interface AdminUserDetails {
+  id: string;
+  username: string | null;
+  name: string | null;
+  email: string | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+  sharePersonalInfoWithAi: boolean;
+  checksThisMonth: number;
+  checksLimit: number | null;
+  planName: string;
+  resumes: {
+    id: string;
+    originalFilename: string;
+    sizeBytes: number;
+    status: string;
+    errorMessage: string | null;
+    createdAt: string;
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+  }[];
+  jobCount: number;
+  jobs: { id: string; title: string; company: string; location: string | null; createdAt: string }[];
+  matchCount: number;
+  matches: { id: string; score: number; createdAt: string; resume: string; job: string; company: string }[];
+  activity: { id: string; event: string; createdAt: string }[];
+}
+
 export type MeterName = 'analyses' | 'job_suggestions' | 'resume_storage_bytes';
 
 export interface MeterUsageState {
@@ -845,6 +896,19 @@ export const apiClient = {
   },
 
   // Usage endpoints
+  // Admin only: the server refuses everyone else
+  admin: {
+    users: (params: { search?: string; sort?: AdminSort; offset?: number; limit?: number }) => {
+      const q = new URLSearchParams();
+      if (params.search) q.set('search', params.search);
+      if (params.sort) q.set('sort', params.sort);
+      if (params.offset) q.set('offset', String(params.offset));
+      if (params.limit) q.set('limit', String(params.limit));
+      return apiClientRequest<AdminUserList>(`/v1/admin/users?${q.toString()}`);
+    },
+    user: (id: string) => apiClientRequest<AdminUserDetails>(`/v1/admin/users/${encodeURIComponent(id)}`),
+  },
+
   usage: {
     get: () => apiClientRequest<UserUsageResponse>('/v1/usage'),
   },

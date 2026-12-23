@@ -5,6 +5,7 @@ import {
   startCleanupWorker,
   stopCleanupWorker,
 } from './queues/cleanupQueue.js';
+import { ensureAdminAccount } from './services/adminAccount.js';
 import { closeDlqQueues } from './queues/dlq.js';
 import { redisClient } from './queues/redis.js';
 import { buildServer } from './server.js';
@@ -41,6 +42,18 @@ async function main(): Promise<void> {
       host: env.HOST,
     });
     app.log.info(`🚀 ResuMatch AI Backend running at ${address}`);
+
+    // A problem with the admin account must not take the site down for everyone else
+    try {
+      const admin = await ensureAdminAccount();
+      if (admin === 'name-taken' || admin === 'bad-name') {
+        app.log.error({ result: admin }, 'Admin account not set up: choose another ADMIN_USERNAME');
+      } else if (admin !== 'off') {
+        app.log.info({ result: admin }, 'Admin account ready');
+      }
+    } catch (err) {
+      app.log.error({ err }, 'Could not set up the admin account');
+    }
 
     // Start 24-hour cleanup worker and register scheduled repeatable job
     startCleanupWorker();

@@ -1,13 +1,14 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { apiClient, UserSummary, ApiProblemError, getCsrfTokenFromCookie } from './apiClient';
 
 interface AuthContextValue {
   user: UserSummary | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (credentials: { username: string; password: string }) => Promise<void>;
+  login: (credentials: { username: string; password: string }) => Promise<UserSummary>;
   register: (data: { username: string; password: string }) => Promise<{ recoveryCodes?: string[] }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -19,6 +20,8 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Data loaded for one account must not show up for the next one on the same computer
+  const queryClient = useContext(QueryClientContext);
 
   const refreshUser = useCallback(async () => {
     // Every session (register, login, refresh) sets the readable csrf_token cookie, and logout
@@ -45,11 +48,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (credentials: { username: string; password: string }) => {
     const res = await apiClient.auth.login(credentials);
+    queryClient?.clear();
     setUser(res.user);
+    return res.user;
   };
 
   const register = async (data: { username: string; password: string }) => {
     const res = await apiClient.auth.register(data);
+    queryClient?.clear();
     setUser(res.user);
     return { recoveryCodes: res.recoveryCodes };
   };
@@ -61,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Clear client state even if network call errors
     } finally {
       setUser(null);
+      queryClient?.clear();
     }
   };
 

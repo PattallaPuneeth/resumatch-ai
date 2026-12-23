@@ -62,7 +62,7 @@ export function Footer() {
           ))}
         </nav>
         <p className="border-t border-white/20 pt-5 text-sm text-white/80 md:col-span-2">
-          Results are guidance, not a promise of an interview. Your files stay private to your account.
+          Results are guidance, not a promise of an interview. Other users cannot see your files.
         </p>
       </div>
     </footer>

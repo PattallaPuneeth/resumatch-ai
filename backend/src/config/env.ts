@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import path from 'path';
 import { z } from 'zod';
+import { validatePasswordPolicy } from '../auth/password.js';
 
 // Load .env file from project root and current working directory
 if (process.env.NODE_ENV !== 'test') {
@@ -101,6 +102,10 @@ export const EnvSchema = z.object({
   // every hop is trusted (the old behaviour).
   TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(10).optional(),
   CORS_ORIGIN: z.string().default('http://localhost:3000,http://127.0.0.1:3000'),
+
+  // The one admin account, made or updated when the server starts. Leave both empty for no admin.
+  ADMIN_USERNAME: z.string().optional().transform((v) => v?.trim() || undefined),
+  ADMIN_PASSWORD: z.string().optional().transform((v) => v || undefined),
 
   // Per-user resume upload cap
   RESUME_CAP_PER_USER: z.coerce.number().int().positive().default(50),
@@ -203,6 +208,12 @@ export function validateProductionBootGuard(
     envData.JWT_SECRET.toLowerCase().includes('local-dev')
   ) {
     errors.push('JWT_SECRET is weak, placeholder, or < 32 characters');
+  }
+
+  // The admin can see every user's details, so a public host needs a password that cannot be guessed
+  if (envData.ADMIN_USERNAME && envData.ADMIN_PASSWORD) {
+    const check = validatePasswordPolicy(envData.ADMIN_PASSWORD, envData.ADMIN_USERNAME);
+    if (!check.valid) errors.push(`ADMIN_PASSWORD is too weak: ${check.error}`);
   }
 
   // Browser-facing settings that must be real and secure on a public host

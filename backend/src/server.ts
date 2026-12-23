@@ -15,6 +15,7 @@ import { rewriterRoutes } from './routes/rewriter.js';
 import { improvementsRoutes } from './routes/improvements.js';
 import { usageRoutes } from './routes/usage.js';
 import { suggestionsRoutes } from './routes/suggestions.js';
+import { adminRoutes } from './routes/admin.js';
 import { dlqRoutes } from './routes/dlq.js';
 import { eventsRoutes } from './routes/events.js';
 import { logJobSourceStatus } from './services/jobSource/factory.js';
@@ -164,6 +165,7 @@ export function buildServer(options?: { onRoute?: (routeOptions: any) => void })
   app.register(usageRoutes);
   app.register(suggestionsRoutes);
   app.register(dlqRoutes);
+  app.register(adminRoutes);
   app.register(eventsRoutes);
 
   // Explicitly log active JobSource and reason at startup (non-secret)

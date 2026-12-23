@@ -407,6 +407,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         user: {
           id: credential.userId,
           username: credential.username,
+          role: credential.user.role,
           sharePersonalInfoWithAi: credential.user.aiSharePersonalInfo === true,
         },
         tokens: {
