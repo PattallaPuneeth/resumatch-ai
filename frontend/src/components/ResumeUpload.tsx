@@ -189,17 +189,17 @@ export function ResumeUpload({ onUploadSuccess, className }: ResumeUploadProps) 
             fileInputRef.current?.click();
           }
         }}
-        className={`focus-ring group mt-4 flex select-none items-center gap-4 rounded-lg border-2 border-dashed p-5 transition-colors duration-200 sm:gap-6 sm:p-8 ${
+        className={`focus-ring group mt-4 flex select-none items-center gap-4 rounded-lg border-2 border-dashed p-5 transition-colors duration-200 sm:gap-6 sm:p-10 ${
           isDragging
             ? 'border-foreground bg-agree'
             : isUploading
               ? 'cursor-not-allowed border-input opacity-60'
-              : 'cursor-pointer border-input bg-background hover:border-primary hover:bg-accent active:bg-agree/50'
+              : 'cursor-pointer border-input bg-agree/10 hover:border-primary hover:bg-agree/25 active:bg-agree/50'
         }`}
       >
         <Upload className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
         <span>
-          <span className="block text-lg font-bold leading-snug">
+          <span className="font-display block text-xl sm:text-2xl">
             <span className="pointer-coarse-only">Choose your resume</span>
             <span className="pointer-fine-only">Drop your resume here, or click to choose</span>
           </span>

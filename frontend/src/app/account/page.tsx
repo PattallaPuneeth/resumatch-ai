@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Notice } from '@/components/ui/Notice';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { PageHead } from '@/components/PageHead';
 import { SessionCheck } from '@/components/ui/SessionCheck';
 import { formatDate } from '@/components/UsagePanel';
 
@@ -79,10 +80,12 @@ export default function AccountPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-6 sm:py-10" data-testid="account-page">
-      <h1 className="font-display pb-2 text-3xl sm:text-[2.5rem]">Account Settings</h1>
+    <div className="mx-auto w-full max-w-6xl space-y-5 lg:[&>header]:pb-4 px-4 py-9 sm:px-6 sm:py-14" data-testid="account-page">
+      <PageHead title="Account Settings" art="private">
+        <p>Your profile, and what AI is allowed to see.</p>
+      </PageHead>
 
-      <section aria-labelledby="profile-heading" className="panel panel-pad">
+      <section aria-labelledby="profile-heading" className="panel panel-pad relative">
         <h2 id="profile-heading" className="panel-title">
           Your profile
         </h2>
@@ -100,7 +103,7 @@ export default function AccountPage() {
         </dl>
       </section>
 
-      <section aria-labelledby="ai-privacy-heading" className="panel panel-pad">
+      <section aria-labelledby="ai-privacy-heading" className="panel panel-pad relative">
         <h2 id="ai-privacy-heading" className="panel-title">
           Your personal details and AI
         </h2>

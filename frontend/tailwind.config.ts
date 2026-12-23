@@ -57,7 +57,8 @@ const config: Config = {
         // Reader labels, and the tint behind a tick
         strict: { DEFAULT: 'hsl(var(--strict))', soft: 'hsl(var(--strict-soft))' },
         lenient: { DEFAULT: 'hsl(var(--lenient))', soft: 'hsl(var(--lenient-soft))' },
-        agree: 'hsl(var(--agree))',
+        agree: 'hsl(var(--agree) / <alpha-value>)',
+        deep: 'hsl(var(--deep))',
         highlight: {
           DEFAULT: 'hsl(var(--highlight))',
           foreground: 'hsl(var(--highlight-foreground))',

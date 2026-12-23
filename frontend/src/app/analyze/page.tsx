@@ -13,6 +13,8 @@ import {
 } from '@/lib/apiClient';
 import { UsagePanel } from '@/components/UsagePanel';
 import { AiPrivacyChoice } from '@/components/AiPrivacyChoice';
+import { ReadingSheet } from '@/components/ui/ReadingSheet';
+import { PageHead } from '@/components/PageHead';
 import { AnalyzeSelector, JDInputData, MatchHistoryItem } from '@/components/AnalyzeSelector';
 import { ModeAResults } from '@/components/ModeAResults';
 import { ModeBResults } from '@/components/ModeBResults';
@@ -431,13 +433,14 @@ function AnalyzePageContent() {
       : [];
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-      <h1 className="font-display text-3xl sm:text-[2.5rem]">Analyze a resume</h1>
-      <p className="mt-2 text-muted-foreground">Check it on its own, or read it next to a job post.</p>
+    <div className="mx-auto w-full max-w-6xl px-4 py-9 sm:px-6 sm:py-14">
+      <PageHead title="Analyze a resume" art="pair">
+        <p>Check it on its own, or read it next to a job post.</p>
+      </PageHead>
 
       {/* One column on phones, in reading order: set up, results, history, tools. On laptops the
           history and usage sit beside everything else. */}
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-5 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]">
+      <div className="relative grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]">
         <div className="space-y-5 lg:col-start-1 lg:row-start-1">
           <AnalyzeSelector
             resumes={resumes}
@@ -461,11 +464,13 @@ function AnalyzePageContent() {
             <div
               data-testid="analysis-progress-banner"
               role="status"
-              className="rise-in relative overflow-hidden rounded-lg bg-accent p-5 pb-6"
+              className="rise-in panel flex items-center gap-5 p-5 sm:gap-8 sm:p-7"
             >
-              <p className="text-lg font-bold">Reading your resume</p>
-              <p className="mt-0.5">{progressStep || 'Processing your request...'}</p>
-              <span className="progress-sweep absolute bottom-0 left-0 h-1.5 w-1/3 bg-primary" aria-hidden="true" />
+              <ReadingSheet />
+              <div>
+                <p className="font-display text-2xl sm:text-3xl">Reading your resume</p>
+                <p className="mt-1.5">{progressStep || 'Processing your request...'}</p>
+              </div>
             </div>
           )}
 
@@ -486,7 +491,7 @@ function AnalyzePageContent() {
           >
             <nav
               aria-label="Jump to a result"
-              className="sticky top-[calc(var(--header-h)+env(safe-area-inset-top,0px))] z-20 -mx-4 bg-background px-4 py-2 sm:-mx-1 sm:px-1"
+              className="sticky top-[calc(var(--header-h)+env(safe-area-inset-top,0px))] z-20 -mx-4 bg-card px-4 py-1.5 shadow-[0_10px_18px_-14px_rgb(13_42_36/0.5)] sm:mx-0 sm:rounded-[3px] sm:px-3"
             >
               <ul className="no-scrollbar flex gap-1 overflow-x-auto">
                 {jumpLinks.map(([id, label]) => (

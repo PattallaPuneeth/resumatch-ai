@@ -85,7 +85,7 @@ function SignupForm() {
     return (
       <AuthFrame>
         <div data-testid="recovery-codes-view">
-          <h1 className="font-display text-3xl sm:text-4xl">Save Your Recovery Codes</h1>
+          <h1 className="font-display text-[2.1rem] sm:text-[2.6rem]">Save Your Recovery Codes</h1>
           <p className="mt-3 text-muted-foreground">
             These {recoveryCodes.length} one-time recovery codes are your only way to regain access if you forget your
             password. Each code can only be used once. Store them securely.
@@ -126,7 +126,7 @@ function SignupForm() {
 
   return (
     <AuthFrame>
-      <h1 className="font-display text-3xl sm:text-4xl">Create an Account</h1>
+      <h1 className="font-display text-[2.1rem] sm:text-[2.6rem]">Create an Account</h1>
       <p className="mt-3 text-muted-foreground">
         A username and a password is all it takes. Then upload a resume and compare it with a job.
       </p>

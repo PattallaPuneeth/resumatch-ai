@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { BandScale, BAND_TEXT } from '@/components/ui/BandScale';
+import { Marked } from '@/components/ui/Marked';
 import { Notice } from '@/components/ui/Notice';
 import { ImprovePlan } from '@/components/ImprovePlan';
 import type { FitBand, TwoModeResult } from '@/lib/apiClient';
@@ -28,7 +29,7 @@ function Reading({
   return (
     <div data-testid={testId} className="min-w-0 p-5 sm:p-6">
       <h3 className="font-semibold">{title}</h3>
-      <p className={`mt-0.5 text-[1.75rem] font-bold leading-tight ${BAND_TEXT[band]}`}>{band}</p>
+      <p className={`font-display mt-1 text-[2.4rem] sm:text-5xl ${BAND_TEXT[band]}`}>{band}</p>
       <BandScale band={band} className="mt-3" />
       <p className="mt-4 leading-relaxed">{reason ?? hint}</p>
     </div>
@@ -195,7 +196,7 @@ export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
 
       {ex?.one_change && (
         <div data-testid="two-mode-one-change" className="panel panel-pad">
-          <h3 className="text-lg font-bold">One change that could raise your band</h3>
+          <h3 className="panel-title">One change that could raise your band</h3>
           <p className="mt-1.5 max-w-[70ch] text-[1.0625rem] leading-relaxed">{ex.one_change}</p>
         </div>
       )}
@@ -251,7 +252,7 @@ function RequirementList({
             <span
               aria-hidden="true"
               className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                shown ? 'bg-agree' : 'border-2 border-dashed border-input'
+                shown ? 'bg-agree' : 'border-2 border-dashed border-highlight-strong'
               }`}
             >
               {shown && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
@@ -263,7 +264,7 @@ function RequirementList({
               </span>{' '}
               {shown ? (
                 r.evidence_level === 'owned' || r.evidence_level === 'used' ? (
-                  <span className="text-muted-foreground">&ldquo;{r.quote}&rdquo;</span>
+                  <Marked order={i}>&ldquo;{r.quote}&rdquo;</Marked>
                 ) : (
                   <span>{`accepted alternative: ${r.accepted_alternative}`}</span>
                 )

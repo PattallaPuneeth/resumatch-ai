@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-16 sm:px-6">
-      <h1 className="font-display text-3xl sm:text-4xl">Page Not Found</h1>
+      <h1 className="font-display text-5xl sm:text-7xl">Page Not Found</h1>
       <p className="mt-3 max-w-xl text-lg text-muted-foreground">
         This page may have been deleted or moved. Please check the link.
       </p>

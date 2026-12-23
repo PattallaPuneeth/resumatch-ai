@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/authContext';
 import { UsagePanel } from '@/components/UsagePanel';
 import { ResumeUpload } from '@/components/ResumeUpload';
 import { ResumeList } from '@/components/ResumeList';
+import { PageHead } from '@/components/PageHead';
 import { SessionCheck } from '@/components/ui/SessionCheck';
 
 export default function DashboardPage() {
@@ -40,11 +41,12 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10" data-testid="dashboard-page">
-      <h1 className="font-display text-3xl [overflow-wrap:anywhere] sm:text-[2.5rem]">{`Welcome back, ${user?.username}`}</h1>
-      <p className="mt-2 text-muted-foreground">Upload a resume, then compare it with a job.</p>
+    <div className="mx-auto w-full max-w-6xl px-4 py-9 sm:px-6 sm:py-14" data-testid="dashboard-page">
+      <PageHead title={`Welcome back, ${user?.username}`} art="resume">
+        <p>Upload a resume, then compare it with a job.</p>
+      </PageHead>
 
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-5 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="relative grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-5">
           <section aria-label="Resume upload section">
             <ResumeUpload onUploadSuccess={handleUploadSuccess} />

@@ -48,7 +48,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-border bg-card pt-[env(safe-area-inset-top,0px)]">
+      <header className="sticky top-0 z-40 w-full border-b border-foreground/10 bg-card pt-[env(safe-area-inset-top,0px)]">
         <div className="mx-auto flex h-[var(--header-h)] w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-8">
             <Link href="/" className="focus-ring flex min-h-[44px] items-center gap-2 rounded-lg">

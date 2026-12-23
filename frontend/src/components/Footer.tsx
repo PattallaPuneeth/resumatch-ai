@@ -30,14 +30,14 @@ const COLUMNS = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-border bg-card pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom,0px))]">
+    <footer className="bg-deep text-white pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom,0px))]">
       <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.6fr_2fr] ">
         <div>
           <p className="flex items-center gap-2">
-            <LogoMark />
-            <span className="font-display text-xl">ResuMatch</span>
+            <LogoMark className="h-7 w-7 brightness-[1.9]" />
+            <span className="font-display text-2xl">ResuMatch</span>
           </p>
-          <p className="mt-4 max-w-xs leading-relaxed text-muted-foreground">
+          <p className="mt-4 max-w-xs leading-relaxed text-white/80">
             Check your resume against a job before you apply. Made for job seekers in India.
           </p>
         </div>
@@ -50,7 +50,7 @@ export function Footer() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="inline-flex min-h-[44px] items-center rounded text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="inline-flex min-h-[44px] items-center rounded text-white/80 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     >
                       {link.label}
                     </Link>
@@ -60,7 +60,7 @@ export function Footer() {
             </div>
           ))}
         </nav>
-        <p className="border-t border-border pt-5 text-sm text-muted-foreground md:col-span-2">
+        <p className="border-t border-white/20 pt-5 text-sm text-white/80 md:col-span-2">
           Results are guidance, not a promise of an interview. Your files stay private to your account.
         </p>
       </div>

@@ -1,27 +1,9 @@
 import React from 'react';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
-import { SampleResult } from '@/components/landing/SampleResult';
+import { PaperHero } from '@/components/landing/PaperHero';
 import { buttonClass } from '@/components/ui/buttonClass';
 import { STEPS } from '@/lib/howItWorks';
-
-const FEATURES = [
-  {
-    title: 'Check your resume for a job',
-    text: 'Paste the job description. We show which skills your resume proves, and which ones are missing.',
-    example: 'Java: found in your work at Company A. PostgreSQL: not found.',
-  },
-  {
-    title: 'Find mistakes in your resume',
-    text: 'We point out weak lines, and layouts that company software cannot read, like tables and two columns.',
-    example: '“Responsible for testing” does not say what you did.',
-  },
-  {
-    title: 'Write better lines',
-    text: 'Get a better version of a weak line. We check it against your resume, so nothing false is added.',
-    example: '“Responsible for testing” becomes “Tested the payments page”.',
-  },
-];
 
 const FAQ = [
   {
@@ -51,50 +33,83 @@ const FAQ = [
   },
 ];
 
-const H2 = 'text-2xl font-bold sm:text-3xl';
+const H2 = 'hero-type text-[2.5rem] leading-none sm:text-6xl lg:text-7xl';
+const H3 = 'hero-type text-[1.9rem] leading-[1.04] sm:text-4xl lg:text-5xl';
 const SHELL = 'mx-auto w-full max-w-6xl px-4 sm:px-6';
+const ROW = 'grid items-center gap-x-16 gap-y-7 lg:grid-cols-2';
+const SHEET = 'sheet sheet-scroll p-6 text-[1.0625rem] leading-snug sm:p-9 sm:text-xl sm:leading-snug';
 
 export default function HomePage() {
   return (
-    <div className="w-full flex-1 bg-card">
-      <section aria-labelledby="hero-heading">
-        <div className={`${SHELL} grid items-center gap-x-14 gap-y-9 py-10 sm:py-14 lg:grid-cols-[1fr_1.1fr] lg:py-20`}>
-          <div>
-            <h1 id="hero-heading" className="text-[2.1rem] font-bold leading-tight sm:text-5xl sm:leading-tight">
-              Check if your resume fits the job
-            </h1>
-            <p className="mt-4 max-w-[32rem] text-lg text-muted-foreground">
-              Upload your resume and paste the job description. See what matches, what is missing, and what to fix
-              before you apply.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link href="/signup" className={buttonClass('primary', 'lg')}>
-                Create Account
-              </Link>
-              <Link href="/dashboard" className={buttonClass('secondary', 'lg')}>
-                Go to Workspace
-              </Link>
-            </div>
-          </div>
-          <SampleResult />
-        </div>
-      </section>
+    <div className="w-full flex-1">
+      <PaperHero />
 
-      <section aria-labelledby="features-heading" className="border-t border-border">
-        <div className={`${SHELL} py-12 sm:py-16`}>
+      <section aria-labelledby="features-heading" className="overflow-hidden bg-background">
+        <div className={`${SHELL} py-20 sm:py-32`}>
           <h2 id="features-heading" className={H2}>
             What you can do here
           </h2>
-          <div className="mt-6 divide-y divide-border">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="grid gap-x-10 gap-y-2 py-5 md:grid-cols-[1fr_1.4fr_1.2fr]">
-                <h3 className="text-lg font-bold leading-snug">{f.title}</h3>
-                <p>{f.text}</p>
-                <p className="text-muted-foreground">
-                  <span className="font-semibold">Example:</span> {f.example}
+
+          <div className="mt-14 space-y-20 sm:mt-20 sm:space-y-32">
+            <div className={ROW}>
+              <div>
+                <h3 className={H3}>Check your resume for a job</h3>
+                <p className="mt-4 max-w-md text-lg text-muted-foreground">
+                  Paste the job description. We show which skills your resume proves, and which ones are missing.
                 </p>
               </div>
-            ))}
+              <div className={`${SHEET} rotate-1 [--from:7deg]`}>
+                <p className="font-bold">The job needs</p>
+                <ul className="mt-3 space-y-3">
+                  <li>
+                    <span className="marker marker-scroll">Java</span>
+                    <span className="block text-base text-muted-foreground">Found in your work at Company A</span>
+                  </li>
+                  <li>
+                    <span className="marker marker-amber marker-scroll">PostgreSQL</span>
+                    <span className="block text-base text-muted-foreground">Not found</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div className={ROW}>
+              <div className="lg:order-2">
+                <h3 className={H3}>Find mistakes in your resume</h3>
+                <p className="mt-4 max-w-md text-lg text-muted-foreground">
+                  We point out weak lines, and layouts that company software cannot read, like tables and two columns.
+                </p>
+              </div>
+              <div className={`${SHEET} -rotate-2 [--from:-8deg]`}>
+                <p className="font-bold">Software Engineer, Company A</p>
+                <ul className="mt-3 list-disc space-y-3 pl-5">
+                  <li>Built billing services in Java</li>
+                  <li>
+                    <span className="marker marker-amber marker-scroll">Responsible for testing</span>
+                    <span className="mt-1.5 block text-base font-semibold text-highlight-foreground">
+                      This does not say what you did.
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div className={ROW}>
+              <div>
+                <h3 className={H3}>Write better lines</h3>
+                <p className="mt-4 max-w-md text-lg text-muted-foreground">
+                  Get a better version of a weak line. We check it against your resume, so nothing false is added.
+                </p>
+              </div>
+              <div className={`${SHEET} rotate-1 [--from:6deg]`}>
+                <p className="text-base text-muted-foreground">Before</p>
+                <p className="line-through decoration-destructive decoration-2">Responsible for testing</p>
+                <p className="mt-5 text-base text-muted-foreground">After</p>
+                <p className="hero-type text-2xl sm:text-[2rem]">
+                  <span className="marker marker-scroll">Tested the payments page</span>
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -102,42 +117,66 @@ export default function HomePage() {
       <section
         id="how-it-works"
         aria-labelledby="steps-heading"
-        className="scroll-mt-[var(--header-h)] border-t border-border bg-background"
+        className="scroll-mt-[var(--header-h)] bg-deep text-white"
       >
-        <div className={`${SHELL} py-12 sm:py-16`}>
-          <h2 id="steps-heading" className={H2}>
-            How we calculate
-          </h2>
-          <ol className="mt-6 max-w-3xl list-decimal space-y-4 pl-6 marker:font-bold">
-            {STEPS.map((step) => (
-              <li key={step.title} className="pl-2">
-                <h3 className="font-bold">{step.title}</h3>
-                <p className="text-muted-foreground">{step.detail}</p>
+        <div className={`${SHELL} grid gap-x-16 gap-y-10 py-20 sm:py-32 lg:grid-cols-[1fr_1.35fr]`}>
+          <div className="self-start lg:sticky lg:top-32">
+            <h2 id="steps-heading" className={H2}>
+              How we calculate
+            </h2>
+            <Link
+              href="/rules"
+              className={buttonClass('secondary', 'lg', 'mt-8 border-transparent focus-visible:outline-white')}
+            >
+              Read the guidelines
+            </Link>
+          </div>
+          <ol>
+            {STEPS.map((step, i) => (
+              <li
+                key={step.title}
+                className="grid grid-cols-[2.75rem_1fr] border-t border-white/25 py-7 last:border-b sm:grid-cols-[4.5rem_1fr] sm:py-9"
+              >
+                <span className="hero-type text-3xl text-agree sm:text-5xl" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="hero-type text-[1.7rem] leading-tight sm:text-4xl">{step.title}</h3>
+                  <p className="mt-2 max-w-md text-lg text-white/85">{step.detail}</p>
+                </div>
               </li>
             ))}
           </ol>
-          <Link href="/rules" className="text-link focus-ring mt-6 inline-block py-2">
-            Read the guidelines
-          </Link>
         </div>
       </section>
 
-      <section id="faq" aria-labelledby="faq-heading" className="scroll-mt-[var(--header-h)] border-t border-border">
-        <div className={`${SHELL} py-12 sm:py-16`}>
-          <h2 id="faq-heading" className={H2}>
+      <section id="faq" aria-labelledby="faq-heading" className="scroll-mt-[var(--header-h)] bg-card">
+        <div className={`${SHELL} grid gap-x-16 gap-y-8 py-20 sm:py-32 lg:grid-cols-[1fr_1.35fr]`}>
+          <h2 id="faq-heading" className={`${H2} self-start lg:sticky lg:top-32`}>
             Common questions
           </h2>
-          <div className="mt-6 max-w-3xl divide-y divide-border border-y border-border">
+          <div className="divide-y divide-foreground/20 border-y border-foreground/20">
             {FAQ.map(({ q, a }) => (
               <details key={q} className="disclosure group">
-                <summary className="focus-ring py-3 font-semibold">
+                <summary className="focus-ring py-5 text-lg font-semibold leading-snug sm:text-xl">
                   {q}
-                  <Plus className="disclosure-icon h-5 w-5 shrink-0" aria-hidden="true" />
+                  <Plus className="disclosure-icon h-6 w-6 shrink-0" aria-hidden="true" />
                 </summary>
-                <p className="pb-4 text-muted-foreground">{a}</p>
+                <p className="max-w-[60ch] pb-6 text-lg text-muted-foreground">{a}</p>
               </details>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="start-heading" className="bg-[radial-gradient(ellipse_at_50%_0%,#fbfcfc_0%,#e3e8e7_60%,#ccd4d3_100%)]">
+        <div className={`${SHELL} py-24 sm:py-36`}>
+          <h2 id="start-heading" className="hero-type max-w-4xl text-[2.9rem] leading-[0.98] sm:text-7xl lg:text-[5.5rem]">
+            Check before <span className="marker marker-scroll">you apply</span>
+          </h2>
+          <Link href="/signup" className={buttonClass('primary', 'lg', 'mt-9')}>
+            Create Account
+          </Link>
         </div>
       </section>
     </div>

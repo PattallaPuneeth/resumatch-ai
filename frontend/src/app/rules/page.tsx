@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ArrowRight, Check } from 'lucide-react';
+import { PageHead } from '@/components/PageHead';
 import { BandScale } from '@/components/ui/BandScale';
 import { buttonClass } from '@/components/ui/buttonClass';
 import type { FitBand } from '@/lib/apiClient';
@@ -52,21 +53,20 @@ const CONTENTS = [
   ['promises', 'What you can count on'],
 ];
 
-const H2 = 'font-display text-2xl sm:text-3xl';
+const H2 = 'font-display text-3xl sm:text-[2.5rem]';
 const SECTION = 'scroll-mt-[calc(var(--header-h)+1.5rem)]';
 
 export default function RulesPage() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-14" data-testid="rules-page">
-      <header className="max-w-3xl">
-        <h1 className="font-display text-3xl sm:text-4xl">How we calculate your match</h1>
-        <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-16" data-testid="rules-page">
+      <PageHead title="How we calculate your match" art="resume">
+        <p>
           This is the outline: what we look at, and in what order. Our exact rules and weights are our own work, so we
           keep those private.
         </p>
-      </header>
+      </PageHead>
 
-      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-14 sm:mt-14 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="relative grid grid-cols-[minmax(0,1fr)] gap-x-14 lg:mt-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav aria-label="On this page" className="hidden lg:block">
           <ul className="sticky top-[calc(var(--header-h)+1.5rem)]">
             {CONTENTS.map(([id, label]) => (
@@ -82,7 +82,7 @@ export default function RulesPage() {
           </ul>
         </nav>
 
-        <div className="space-y-14 sm:space-y-20">
+        <div className="sheet space-y-14 p-5 sm:space-y-20 sm:p-10">
           <section aria-labelledby="steps" className={SECTION}>
             <h2 id="steps" className={`${H2} ${SECTION}`}>
               The steps
@@ -90,7 +90,7 @@ export default function RulesPage() {
             <ol className="mt-5 divide-y divide-border border-y border-border">
               {STEPS.map((step, i) => (
                 <li key={step.title} className="grid grid-cols-[2.5rem_1fr] py-4 sm:grid-cols-[3.5rem_1fr]">
-                  <span className="font-display text-2xl text-primary" aria-hidden="true">
+                  <span className="font-display text-3xl text-primary" aria-hidden="true">
                     {i + 1}
                   </span>
                   <div>
@@ -124,7 +124,7 @@ export default function RulesPage() {
               Every match shows two answers side by side. Both use the same facts from your resume. Decide which reading
               fits the job you are applying to. We do not pick one for you.
             </p>
-            <div className="panel mt-5 grid divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
+            <div className="mt-5 grid divide-y border-y border-foreground/20 divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
               <div className="p-5 sm:p-6">
                 <h3 className="text-xl font-bold">Strict reader</h3>
                 <p className="mt-2 leading-relaxed">

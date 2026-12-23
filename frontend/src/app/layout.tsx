@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Mukta } from 'next/font/google';
+import { Anek_Latin, Mukta } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/providers';
 import { Footer } from '@/components/Footer';
@@ -13,6 +13,9 @@ const mukta = Mukta({
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
 });
+
+// Headings. Also by Ek Type, made to sit with Mukta.
+const anek = Anek_Latin({ subsets: ['latin'], display: 'swap', variable: '--font-hero' });
 
 export const metadata: Metadata = {
   title: 'ResuMatch AI - Resume Matching & Improvement',
@@ -34,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en-IN" className={mukta.variable}>
+    <html lang="en-IN" className={`${mukta.variable} ${anek.variable}`}>
       <body className="flex min-h-dvh flex-col">
         <a
           href="#main-content"

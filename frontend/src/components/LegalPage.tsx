@@ -1,4 +1,5 @@
 import React from 'react';
+import { PageHead } from '@/components/PageHead';
 
 export interface LegalSection {
   id: string;
@@ -19,14 +20,13 @@ const OFFSET = 'scroll-mt-[calc(var(--header-h)+1.5rem)]';
 /** Shared layout of the Privacy and Terms pages. */
 export function LegalPage({ title, intro, updated, sections, testId }: LegalPageProps) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-14" data-testid={testId}>
-      <header className="max-w-3xl">
-        <h1 className="font-display text-3xl sm:text-4xl">{title}</h1>
-        <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{intro}</p>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: {updated}</p>
-      </header>
+    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-16" data-testid={testId}>
+      <PageHead title={title} art="private">
+        <p>{intro}</p>
+        <p className="mt-3 text-sm">Last updated: {updated}</p>
+      </PageHead>
 
-      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-14 sm:mt-14 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="relative grid grid-cols-[minmax(0,1fr)] gap-x-14 lg:mt-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav aria-label="On this page" className="hidden lg:block">
           <ul className="sticky top-[calc(var(--header-h)+1.5rem)]">
             {sections.map((s) => (
@@ -42,7 +42,7 @@ export function LegalPage({ title, intro, updated, sections, testId }: LegalPage
           </ul>
         </nav>
 
-        <div className="max-w-3xl space-y-10 sm:space-y-12">
+        <div className="sheet space-y-10 p-5 sm:space-y-12 sm:p-10 [&>section]:max-w-3xl">
           {sections.map((s) => (
             <section key={s.id} aria-labelledby={s.id}>
               <h2 id={s.id} className={`font-display text-2xl ${OFFSET}`}>

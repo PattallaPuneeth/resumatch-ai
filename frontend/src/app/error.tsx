@@ -19,7 +19,7 @@ export default function GlobalError({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-16 sm:px-6">
-      <h1 className="font-display text-4xl sm:text-5xl">Something went wrong</h1>
+      <h1 className="font-display text-5xl sm:text-7xl">Something went wrong</h1>
       <p className="mt-4 max-w-xl text-lg text-muted-foreground">
         This page hit an unexpected error. Your resumes and results are saved. Try the page again, or go back to the
         dashboard.

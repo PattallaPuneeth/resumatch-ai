@@ -147,7 +147,7 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
     <div data-testid="mode-b-results" className={`space-y-5 ${className}`}>
       <section aria-labelledby="mode-b-overview-heading" id="result-overview" className="jump-target space-y-5">
         <div className="px-1">
-          <h2 id="mode-b-overview-heading" className="font-display text-2xl sm:text-3xl">
+          <h2 id="mode-b-overview-heading" className="font-display text-[2rem] sm:text-5xl">
             Your match with this job
           </h2>
           {twoMode && (

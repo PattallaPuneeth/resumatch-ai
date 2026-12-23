@@ -88,7 +88,7 @@ function LoginForm() {
 
   return (
     <AuthFrame>
-      <h1 className="font-display text-3xl sm:text-4xl">Sign in to ResuMatch AI</h1>
+      <h1 className="font-display text-[2.1rem] sm:text-[2.6rem]">Sign in to ResuMatch AI</h1>
       <p className="mt-3 text-muted-foreground">Enter your username and password.</p>
 
       <div className="mt-6 space-y-3 empty:hidden">

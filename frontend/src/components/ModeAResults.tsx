@@ -29,7 +29,7 @@ function findingLabel(type: string, message: string): string {
 export function ModeAResults({ data, className = '', onFixBullet }: ModeAResultsProps) {
   return (
     <div data-testid="mode-a-results" className={`space-y-5 ${className}`}>
-      <h2 className="font-display px-1 text-2xl sm:text-3xl">Your resume check</h2>
+      <h2 className="font-display px-1 text-[2rem] sm:text-5xl">Your resume check</h2>
 
       {data.llmStatus === 'UNAVAILABLE' ? (
         <Notice data-testid="llm-unavailable-notice" title="AI explanation unavailable, showing deterministic results">

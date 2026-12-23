@@ -3,31 +3,31 @@
 @tailwind utilities;
 
 /*
- * Plain and quiet on purpose: white, grey, one green. Colour is kept for meaning only
- * (Good Fit green, Potential Fit amber, No Fit red).
+ * Paper on a studio table: white sheets with real shadows on a soft grey ground, large plain
+ * headings, and a highlighter. Colour is kept for meaning only (Good Fit green, Potential Fit
+ * amber, No Fit red).
  */
 @layer base {
   :root {
     color-scheme: light;
 
-    --background: 210 17% 97%;
-    --foreground: 210 14% 12%;
+    --background: 170 9% 92%;
+    --foreground: 200 15% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 210 14% 12%;
+    --card-foreground: 200 15% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 210 14% 12%;
+    --popover-foreground: 200 15% 10%;
 
     /* 7.3:1 on white */
     --primary: 154 80% 20%;
     --primary-foreground: 0 0% 100%;
     --primary-hover: 156 84% 14%;
 
-    --secondary: 210 16% 95%;
-    --secondary-foreground: 210 14% 12%;
-    --muted: 210 12% 90%;
-    /* 6.6:1 on white, 6:1 on the page */
-    --muted-foreground: 210 8% 34%;
+    --secondary: 168 12% 94%;
+    --secondary-foreground: 200 15% 10%;
+    --muted: 168 9% 87%;
+    --muted-foreground: 195 9% 30%;
 
     /* Selected and "shown" */
     --accent: 150 38% 93%;
@@ -38,7 +38,10 @@
     --strict-soft: 210 40% 95%;
     --lenient: 210 16% 92%;
     --lenient-soft: 210 40% 95%;
-    --agree: 150 36% 84%;
+    /* The highlighter; the same green and amber as on the 3D pages */
+    --agree: 138 60% 73%;
+    --marker-amber: 39 100% 74%;
+    --deep: 158 62% 11%;
 
     /* Needs attention */
     --highlight: 36 100% 92%;
@@ -49,9 +52,9 @@
     --destructive-foreground: 0 0% 100%;
     --destructive-soft: 8 100% 95.5%;
 
-    --border: 210 12% 86%;
+    --border: 170 8% 83%;
     /* 3.3:1 on white, so a field edge is visible by itself */
-    --input: 210 7% 54%;
+    --input: 180 6% 49%;
     --ring: 154 80% 20%;
 
     --radius: 0.5rem;
@@ -80,6 +83,8 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    background-image: radial-gradient(ellipse 90rem 60rem at 70% -6rem, #fbfcfc 0%, #eef1f1 45%, transparent 100%);
+    background-repeat: no-repeat;
     font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
     font-size: 1rem;
     line-height: 1.55;
@@ -102,15 +107,24 @@
   }
 
   .font-display {
-    font-weight: 700;
-    line-height: 1.25;
+    font-family: var(--font-hero), var(--font-sans), system-ui, sans-serif;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+  }
+
+  .hero-type {
+    font-family: var(--font-hero), var(--font-sans), system-ui, sans-serif;
+    font-weight: 650;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
   }
 
   mark {
-    background: hsl(var(--agree) / 0.55);
+    background: hsl(var(--agree) / 0.7);
     color: inherit;
-    border-radius: 3px;
-    padding: 0.05em 0.2em;
+    border-radius: 2px;
+    padding: 0.05em 0.25em;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
   }
@@ -147,14 +161,28 @@
     @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
   }
 
-  .panel {
-    @apply rounded-lg border border-border bg-card;
+  /* One sheet of paper */
+  .panel,
+  .sheet {
+    @apply rounded-[3px] bg-card;
+    box-shadow:
+      0 1px 1px rgb(13 42 36 / 0.07),
+      0 3px 6px -1px rgb(13 42 36 / 0.08),
+      0 18px 32px -18px rgb(13 42 36 / 0.32);
+  }
+  .sheet {
+    box-shadow:
+      0 1px 2px rgb(13 42 36 / 0.1),
+      10px 26px 46px -16px rgb(13 42 36 / 0.38);
   }
   .panel-pad {
     @apply p-4 sm:p-6;
   }
   .panel-title {
-    @apply text-lg font-bold leading-snug text-foreground;
+    @apply text-[1.375rem] leading-tight text-foreground;
+    font-family: var(--font-hero), var(--font-sans), system-ui, sans-serif;
+    font-weight: 650;
+    letter-spacing: -0.015em;
   }
 
   .field-label {
@@ -234,6 +262,38 @@
     }
   }
 
+  /* A highlighter stroke behind a few words. Drawn in full unless it can sweep in with the scroll. */
+  .marker {
+    background-image: linear-gradient(hsl(var(--agree)), hsl(var(--agree)));
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    border-radius: 2px;
+    padding: 0.04em 0.22em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  .marker-soft {
+    background-image: linear-gradient(hsl(var(--agree) / 0.5), hsl(var(--agree) / 0.5));
+  }
+  .marker-ink {
+    background-image: linear-gradient(hsl(var(--deep)), hsl(var(--deep)));
+  }
+  .marker-amber {
+    background-image: linear-gradient(hsl(var(--marker-amber)), hsl(var(--marker-amber)));
+  }
+
+  .paper-3d {
+    transform: perspective(60rem) rotateX(14deg) rotateY(-24deg) rotateZ(6deg);
+    box-shadow:
+      0 1px 2px rgb(13 42 36 / 0.12),
+      18px 30px 44px -14px rgb(13 42 36 / 0.42);
+    animation: paperRise 900ms var(--ease-out) backwards;
+  }
+  .paper-3d-left {
+    transform: perspective(60rem) rotateX(12deg) rotateY(22deg) rotateZ(-5deg);
+    animation-delay: 90ms;
+  }
+
   .skeleton {
     @apply animate-pulse rounded-lg bg-muted motion-reduce:animate-none;
   }
@@ -262,6 +322,17 @@
 }
 
 @layer utilities {
+  .scan-line {
+    background-image: linear-gradient(hsl(var(--agree)), hsl(var(--agree)));
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+    animation: scanLine 4.8s var(--ease-out) infinite;
+    animation-delay: var(--d, 0s);
+  }
+  .sweep-once {
+    animation: markerIn 700ms var(--ease-out) backwards;
+    animation-delay: var(--d, 0s);
+  }
   .page-enter {
     animation: pageFade 180ms ease-out;
   }
@@ -282,6 +353,51 @@
   }
 }
 
+@keyframes paperRise {
+  from {
+    transform: perspective(60rem) translateY(14rem) rotateX(-25deg) rotateY(-50deg) rotateZ(14deg);
+  }
+}
+@keyframes markerIn {
+  from {
+    background-size: 0% 100%;
+  }
+}
+@keyframes scanLine {
+  0% {
+    background-size: 0% 100%;
+  }
+  16%,
+  80% {
+    background-size: 100% 100%;
+    opacity: 1;
+  }
+  92%,
+  100% {
+    background-size: 100% 100%;
+    opacity: 0;
+  }
+}
+@keyframes sheetSettle {
+  from {
+    transform: translateY(5rem) rotate(var(--from, 5deg));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .marker-scroll {
+      animation: markerIn linear backwards;
+      animation-timeline: view();
+      animation-range: cover 22% cover 42%;
+    }
+    .sheet-scroll {
+      animation: sheetSettle linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% cover 34%;
+    }
+  }
+}
 @keyframes pageFade {
   from {
     opacity: 0;
@@ -318,6 +434,7 @@
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
