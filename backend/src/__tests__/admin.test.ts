@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import crypto from 'crypto';
 import type { FastifyInstance } from 'fastify';
 import { buildServer } from '../server.js';
@@ -6,6 +6,13 @@ import { prisma } from '../db/prisma.js';
 import { validateProductionBootGuard, env } from '../config/env.js';
 import { ensureAdminAccount } from '../services/adminAccount.js';
 import { cleanupTestUser, createTestUserAndSession, type TestAuthSession } from './testAuthHelper.js';
+
+// Files live in storage this test does not run; it only checks which ones are asked to go
+const removed = vi.hoisted(() => [] as string[]);
+vi.mock('../storage/s3.js', async (original) => ({
+  ...(await original<typeof import('../storage/s3.js')>()),
+  deleteStorageObject: vi.fn(async (key: string) => void removed.push(key)),
+}));
 
 const tag = crypto.randomUUID().slice(0, 8);
 
@@ -99,6 +106,96 @@ describe('Admin page', () => {
     expect((await get(`/v1/admin/users/${crypto.randomUUID()}`, admin.authHeader)).statusCode).toBe(404);
   });
 
+  it('never turns an existing normal account into an admin', async () => {
+    expect(await ensureAdminAccount(person.user.username, 'admin123')).toBe('name-taken');
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: person.userId } })).role).toBe('CANDIDATE');
+  });
+
+  it('refuses every admin action to a normal user, and changes nothing', async () => {
+    const other = await createTestUserAndSession(app);
+    extra.push(other.userId);
+    const base = `/v1/admin/users/${other.userId}`;
+    for (const [method, url, payload] of [
+      ['PUT', `${base}/blocked`, { blocked: true }],
+      ['POST', `${base}/logout`, {}],
+      ['PUT', `${base}/plan`, { planKey: 'demo' }],
+      ['DELETE', base, undefined],
+    ] as const) {
+      const res = await app.inject({ method, url, payload, headers: person.authHeader });
+      expect(res.statusCode, `${method} ${url}`).toBe(403);
+    }
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: other.userId } });
+    expect(after).toMatchObject({ blockedAt: null, planKey: 'unlimited' });
+  });
+
+  it('counts sign-ups per day', async () => {
+    const body = (await get('/v1/admin/summary', admin.authHeader)).json();
+    expect(body.joined).toHaveLength(30);
+    expect(body.joined[29].people).toBeGreaterThanOrEqual(1);
+    expect(body.totals.people).toBeGreaterThanOrEqual(1);
+  });
+
+  it('blocks a person, keeps their data, and lets them back in', async () => {
+    const act = (blocked: unknown) =>
+      app.inject({ method: 'PUT', url: `/v1/admin/users/${person.userId}/blocked`, payload: { blocked }, headers: admin.authHeader });
+    const login = () =>
+      app.inject({ method: 'POST', url: '/v1/auth/login', payload: { username: person.user.username, password: 'SecurePassword123!' } });
+    expect((await act('yes')).statusCode).toBe(400);
+    expect((await act(true)).statusCode).toBe(200);
+    expect((await get('/v1/auth/me', person.authHeader)).statusCode).toBe(401);
+    const refused = await login();
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().detail).toContain('blocked');
+    expect((await get(`/v1/admin/users?show=blocked&search=${tag}`, admin.authHeader)).json().matching).toBe(1);
+    expect(await prisma.resume.count({ where: { userId: person.userId } })).toBe(2);
+
+    // A session made in the same moment as the block cannot be renewed either
+    const late = await createTestUserAndSession(app);
+    extra.push(late.userId);
+    await prisma.user.update({ where: { id: late.userId }, data: { blockedAt: new Date() } });
+    const refresh = await app.inject({ method: 'POST', url: '/v1/auth/refresh', payload: { refreshToken: late.refreshToken } });
+    expect(refresh.statusCode).toBe(403);
+
+    expect((await act(false)).statusCode).toBe(200);
+    expect((await login()).statusCode).toBe(200);
+  });
+
+  it('changes the plan and logs a person out', async () => {
+    const plan = (planKey: string) =>
+      app.inject({ method: 'PUT', url: `/v1/admin/users/${person.userId}/plan`, payload: { planKey }, headers: admin.authHeader });
+    expect((await plan('no-such-plan')).statusCode).toBe(400);
+    expect((await plan('demo')).statusCode).toBe(200);
+    expect((await get(`/v1/admin/users/${person.userId}`, admin.authHeader)).json()).toMatchObject({ planKey: 'demo', checksLimit: 10, openSessions: 1 });
+    const out = await app.inject({ method: 'POST', url: `/v1/admin/users/${person.userId}/logout`, headers: admin.authHeader });
+    expect(out.statusCode).toBe(200);
+    expect(await prisma.session.count({ where: { userId: person.userId, revokedAt: null } })).toBe(0);
+  });
+
+  it('deletes one resume, one job, then the whole account with its files', async () => {
+    const del = (path: string, who = person.userId) =>
+      app.inject({ method: 'DELETE', url: `/v1/admin/users/${who}${path}`, headers: admin.authHeader });
+    const [first] = await prisma.resume.findMany({ where: { userId: person.userId }, orderBy: { createdAt: 'asc' } });
+    const job = await prisma.job.findFirstOrThrow({ where: { userId: person.userId } });
+
+    // An item is only found under its own owner
+    expect((await del(`/resumes/${first.id}`, extra[0])).statusCode).toBe(404);
+    expect((await del(`/jobs/${job.id}`, extra[0])).statusCode).toBe(404);
+
+    expect((await del(`/resumes/${first.id}`)).statusCode).toBe(200);
+    expect(removed).toEqual([first.storageKey]);
+    expect((await del(`/jobs/${job.id}`)).statusCode).toBe(200);
+    expect(await prisma.resume.count({ where: { userId: person.userId } })).toBe(1);
+
+    expect((await del('')).statusCode).toBe(200);
+    expect(removed).toHaveLength(2);
+    expect(await prisma.user.findUnique({ where: { id: person.userId } })).toBeNull();
+    expect(await prisma.resume.count({ where: { userId: person.userId } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { event: 'ADMIN_DELETED_USER', entityId: person.userId } })).toBe(1);
+
+    // The admin account cannot remove itself
+    expect((await del('', admin.userId)).statusCode).toBe(404);
+  });
+
   it('makes the admin account from the settings, and it can log in', async () => {
     const name = `adm${tag}`;
     expect(await ensureAdminAccount(undefined, undefined)).toBe('off');
@@ -116,11 +213,6 @@ describe('Admin page', () => {
     expect(await ensureAdminAccount(name, 'another-pass')).toBe('password-updated');
     expect(await prisma.session.count({ where: { userId, revokedAt: null } })).toBe(0);
     expect((await login('admin123')).statusCode).toBe(401);
-  });
-
-  it('never turns an existing normal account into an admin', async () => {
-    expect(await ensureAdminAccount(person.user.username, 'admin123')).toBe('name-taken');
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: person.userId } })).role).toBe('CANDIDATE');
   });
 
   it('refuses a weak admin password on a public host', () => {

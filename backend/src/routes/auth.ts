@@ -3,6 +3,7 @@ import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import crypto from 'crypto';
 import { prisma } from '../db/prisma.js';
+import { deleteUserAccount } from '../services/deleteAccount.js';
 import {
   hashPassword,
   verifyPassword,
@@ -29,7 +30,6 @@ import {
   getClientIp,
 } from '../auth/rateLimiter.js';
 import { logAuthAudit } from '../auth/audit.js';
-import { deleteStorageObject } from '../storage/s3.js';
 
 // Schemas
 const RegisterBodySchema = z.object({
@@ -358,6 +358,12 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       // Successful login: reset failed counters and lockout
       await recordSuccessfulLogin(usernameLower);
 
+      // Told only after the right password, so a stranger cannot find out who is blocked
+      if (credential.user.blockedAt) {
+        await logAuthAudit({ event: 'LOGIN_BLOCKED', userId: credential.userId, request });
+        return sendProblemJson(reply, 403, 'Forbidden', 'This account has been blocked by the admin.', request.url);
+      }
+
       // Session fixation defense: Every login creates a NEW session family
       const familyId = crypto.randomUUID();
       const rawRefreshToken = generateOpaqueToken();
@@ -509,6 +515,15 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
           'Refresh token has expired.',
           request.url
         );
+      }
+
+      if (session.user.blockedAt) {
+        await prisma.session.updateMany({
+          where: { userId: session.userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        clearAuthCookies(reply);
+        return sendProblemJson(reply, 403, 'Forbidden', 'This account has been blocked by the admin.', request.url);
       }
 
       // Rotate: Mark current session as used and create next session in same family
@@ -990,34 +1005,9 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         );
       }
 
-      // Step 1: Find all resumes to remove storage objects from S3
-      const resumes = await prisma.resume.findMany({
-        where: { userId },
-        select: { id: true, storageKey: true },
-      });
+      await deleteUserAccount(userId, request.log);
 
-      for (const resume of resumes) {
-        try {
-          await deleteStorageObject(resume.storageKey);
-        } catch (err) {
-          request.log.warn({ err, storageKey: resume.storageKey }, 'Failed to delete S3 storage object during account deletion');
-        }
-      }
-
-      // Step 2: Atomic database cleanup
-      await prisma.$transaction(async (tx) => {
-        // Delete all jobs created by user
-        await tx.job.deleteMany({
-          where: { userId },
-        });
-
-        // Delete user (Prisma onDelete: Cascade removes resumes, parsed data, chunks, credentials, sessions, recovery codes)
-        await tx.user.delete({
-          where: { id: userId },
-        });
-      });
-
-      // Step 3: Write audit log (AuditLog has NO foreign key to User so it persists)
+      // Write audit log (AuditLog has NO foreign key to User so it persists)
       await logAuthAudit({
         event: 'ACCOUNT_DELETED',
         userId,

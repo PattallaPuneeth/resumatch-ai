@@ -707,24 +707,21 @@ export async function handleDeleteResume(
   request: FastifyRequest<{ Params: { id: string } }>,
   reply: FastifyReply
 ): Promise<void> {
-  const userId = (request.user as { sub: string }).sub;
-  const resumeId = request.params.id;
+  return deleteResumeOf((request.user as { sub: string }).sub, request.params.id, request, reply);
+}
 
+/** Deletes one resume of the given user. The user's own route and the admin route both end here. */
+export async function deleteResumeOf(
+  userId: string,
+  resumeId: string,
+  request: FastifyRequest,
+  reply: FastifyReply
+): Promise<void> {
   const resume = await prisma.resume.findUnique({
     where: { id: resumeId },
   });
 
-  if (!resume) {
-    return reply.status(404).send({
-      statusCode: 404,
-      error: 'Not Found',
-      message: 'Resume not found',
-      timestamp: new Date().toISOString(),
-      requestId: request.id,
-    });
-  }
-
-  if (resume.userId !== userId) {
+  if (!resume || resume.userId !== userId) {
     return reply.status(404).send({
       statusCode: 404,
       error: 'Not Found',

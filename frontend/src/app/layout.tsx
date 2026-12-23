@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Anek_Latin, Mukta } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/providers';
-import { Footer } from '@/components/Footer';
+import { AdminGate, SiteFooter } from '@/components/AdminGate';
 import { Navbar } from '@/components/Navbar';
 
 // Self-hosted at build time by next/font: no request to Google from the browser.
@@ -48,9 +48,9 @@ export default function RootLayout({
         <Providers>
           <Navbar />
           <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none">
-            {children}
+            <AdminGate>{children}</AdminGate>
           </main>
-          <Footer />
+          <SiteFooter />
         </Providers>
       </body>
     </html>

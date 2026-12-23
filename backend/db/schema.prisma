@@ -21,6 +21,8 @@ model User {
   // May AI providers see the personal details in this user's resume? Off until the user turns it on.
   aiSharePersonalInfo Boolean  @default(false)
   aiShareUpdatedAt    DateTime?
+  // Set when the admin blocks this user; they cannot log in until it is cleared
+  blockedAt     DateTime?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 

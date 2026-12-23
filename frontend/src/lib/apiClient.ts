@@ -93,11 +93,20 @@ export interface AuthSuccessResponse {
 
 export type AdminSort = 'newest' | 'oldest' | 'most_resumes';
 
+export type AdminShow = 'all' | 'with_resumes' | 'no_resumes' | 'blocked';
+
+export interface AdminSummary {
+  totals: { people: number; blocked: number; resumes: number; jobs: number; matches: number };
+  /** Sign-ups per day, oldest first, today last (Indian dates) */
+  joined: { date: string; people: number }[];
+}
+
 export interface AdminUserRow {
   id: string;
   username: string | null;
   name: string | null;
   createdAt: string;
+  blocked: boolean;
   lastLoginAt: string | null;
   resumes: number;
   jobs: number;
@@ -106,7 +115,6 @@ export interface AdminUserRow {
 }
 
 export interface AdminUserList {
-  totals: { people: number; newThisWeek: number; resumes: number; jobs: number; matches: number };
   matching: number;
   offset: number;
   limit: number;
@@ -123,7 +131,10 @@ export interface AdminUserDetails {
   sharePersonalInfoWithAi: boolean;
   checksThisMonth: number;
   checksLimit: number | null;
-  planName: string;
+  planKey: string;
+  plans: { key: string; name: string }[];
+  blockedAt: string | null;
+  openSessions: number;
   resumes: {
     id: string;
     originalFilename: string;
@@ -898,15 +909,28 @@ export const apiClient = {
   // Usage endpoints
   // Admin only: the server refuses everyone else
   admin: {
-    users: (params: { search?: string; sort?: AdminSort; offset?: number; limit?: number }) => {
+    summary: () => apiClientRequest<AdminSummary>('/v1/admin/summary'),
+    users: (params: { search?: string; sort?: AdminSort; show?: AdminShow; offset?: number; limit?: number }) => {
       const q = new URLSearchParams();
       if (params.search) q.set('search', params.search);
       if (params.sort) q.set('sort', params.sort);
+      if (params.show) q.set('show', params.show);
       if (params.offset) q.set('offset', String(params.offset));
       if (params.limit) q.set('limit', String(params.limit));
       return apiClientRequest<AdminUserList>(`/v1/admin/users?${q.toString()}`);
     },
     user: (id: string) => apiClientRequest<AdminUserDetails>(`/v1/admin/users/${encodeURIComponent(id)}`),
+    setBlocked: (id: string, blocked: boolean) =>
+      apiClientRequest(`/v1/admin/users/${encodeURIComponent(id)}/blocked`, { method: 'PUT', body: JSON.stringify({ blocked }) }),
+    setPlan: (id: string, planKey: string) =>
+      apiClientRequest(`/v1/admin/users/${encodeURIComponent(id)}/plan`, { method: 'PUT', body: JSON.stringify({ planKey }) }),
+    logOut: (id: string) =>
+      apiClientRequest(`/v1/admin/users/${encodeURIComponent(id)}/logout`, { method: 'POST', body: '{}' }),
+    deleteUser: (id: string) => apiClientRequest(`/v1/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    deleteResume: (id: string, resumeId: string) =>
+      apiClientRequest(`/v1/admin/users/${encodeURIComponent(id)}/resumes/${resumeId}`, { method: 'DELETE' }),
+    deleteJob: (id: string, jobId: string) =>
+      apiClientRequest(`/v1/admin/users/${encodeURIComponent(id)}/jobs/${jobId}`, { method: 'DELETE' }),
   },
 
   usage: {

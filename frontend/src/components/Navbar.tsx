@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/lib/authContext';
-import { LayoutDashboard, User, LogOut, ScanText, Wand2, BookOpen, Users } from 'lucide-react';
+import { LayoutDashboard, User, LogOut, ScanText, Wand2, BookOpen } from 'lucide-react';
 import { LogoMark } from '@/components/ui/Logo';
 import { buttonClass } from '@/components/ui/buttonClass';
 
@@ -16,9 +16,6 @@ const NAV_LINKS = [
   { href: '/rules', label: 'Guidelines', Icon: BookOpen },
   { href: '/account', label: 'Account', Icon: User },
 ];
-
-/** The admin's menu. Guidelines makes room for it (it is still in the footer), so five tabs fit on a phone. */
-const ADMIN_LINKS = [{ href: '/admin', label: 'Admin', Icon: Users }, ...NAV_LINKS.filter((l) => l.href !== '/rules')];
 
 /** What a visitor sees before signing in */
 const SITE_LINKS = [
@@ -34,18 +31,19 @@ export function Navbar() {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const links = user?.role === 'ADMIN' ? ADMIN_LINKS : NAV_LINKS;
-  const isActive = (href: string) => pathname === href || (href === '/admin' && !!pathname?.startsWith('/admin/'));
+  // The admin runs the site and has none of the user features
+  const isAdmin = user?.role === 'ADMIN';
+  const showUserMenu = isAuthenticated && !isAdmin;
 
   // The footer reserves this height so the tab bar never covers page content
   useEffect(() => {
     const root = document.documentElement;
     const query = window.matchMedia('(max-width: 767px)');
-    const apply = () => root.style.setProperty('--tabbar-h', isAuthenticated && query.matches ? '4rem' : '0px');
+    const apply = () => root.style.setProperty('--tabbar-h', showUserMenu && query.matches ? '4rem' : '0px');
     apply();
     query.addEventListener('change', apply);
     return () => query.removeEventListener('change', apply);
-  }, [isAuthenticated]);
+  }, [showUserMenu]);
 
   const handleLogout = async () => {
     await logout();
@@ -57,15 +55,16 @@ export function Navbar() {
       <header className="sticky top-0 z-40 w-full border-b border-foreground/10 bg-card pt-[env(safe-area-inset-top,0px)]">
         <div className="mx-auto flex h-[var(--header-h)] w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-8">
-            <Link href="/" className="focus-ring flex min-h-[44px] items-center gap-2 rounded-lg">
+            <Link href={isAdmin ? '/admin' : '/'} className="focus-ring flex min-h-[44px] items-center gap-2 rounded-lg">
               <LogoMark />
               <span className="font-display text-lg sm:text-xl">ResuMatch</span>
             </Link>
 
-            {isAuthenticated && (
+            {isAdmin && <span className="-ml-4 rounded-md bg-deep px-2 py-0.5 text-sm font-semibold text-white">Admin</span>}
+            {showUserMenu && (
               <nav className="hidden items-center gap-1 md:flex" aria-label="Main Navigation">
-                {links.map(({ href, label }) => {
-                  const active = isActive(href);
+                {NAV_LINKS.map(({ href, label }) => {
+                  const active = pathname === href;
                   return (
                     <Link
                       key={href}
@@ -128,14 +127,14 @@ export function Navbar() {
         </div>
       </header>
 
-      {isAuthenticated && (
+      {showUserMenu && (
         <nav
           aria-label="Mobile Navigation"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom,0px)] md:hidden"
         >
           <ul className="mx-auto grid h-16 max-w-md grid-cols-5">
-            {links.map(({ href, label, Icon }) => {
-              const active = isActive(href);
+            {NAV_LINKS.map(({ href, label, Icon }) => {
+              const active = pathname === href;
               return (
                 <li key={href}>
                   <Link

@@ -77,6 +77,7 @@ const SECTIONS: LegalSection[] = [
           found in your resumes, your file names, the job titles you added, your scores and your sign-in times. Each time
           they open your details, it is written in the security log.
         </li>
+        <li>They can also delete your resumes, job posts or account, block your account, log you out and change your monthly limit.</li>
         <li>The admin page does not show your password, the full text of your resume or the file itself.</li>
         <li>Files are in private storage. A download link works only for a short time.</li>
         <li>We do not show your resume to employers or recruiters.</li>
