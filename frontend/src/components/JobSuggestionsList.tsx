@@ -11,6 +11,7 @@ import { ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
+import { IndiaJobSearch } from '@/components/IndiaJobSearch';
 
 interface JobSuggestionsListProps {
   resumeId: string;
@@ -127,6 +128,8 @@ export function JobSuggestionsList({
           Find Matched Jobs
         </Button>
       </div>
+
+      <IndiaJobSearch key={resumeId} resumeId={resumeId} location={location} />
 
       {error && (
         <Notice
