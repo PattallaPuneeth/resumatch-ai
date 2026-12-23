@@ -1,7 +1,7 @@
 # Performance and Capacity (Phase 10B)
 
 All numbers here come from the committed k6 harness (`loadtest/`) against the Docker Compose stack
-with the load-test overlay (mock LLM, MockJobSource). Raw outputs live in `loadtest/results/`.
+with the load-test overlay (mock LLM, MockJobSource). Raw outputs are not kept in the repository (older ones are in git history, up to commit `efbb292`).
 These are **laptop numbers**: they describe this environment, not production capacity.
 
 ## Test environment
@@ -23,10 +23,10 @@ Run on 2026-10-27 (IST evening), worker warmed by a smoke run first. Each row li
 
 | Scenario | Load | Key result | SPEC target | Verdict |
 |---|---|---|---|---|
-| [match](../loadtest/results/20261027T180240Z_match_baseline.txt) | 1, 2, 4 new-JD matches/s, 2 min each | `match_e2e` p50 26.8 s, p95 81 s; **151 of 533 (28%) timed out**; 309 iterations dropped (no free VU) | none set (harness gate p95 < 10 s) | FAIL |
-| [analysis](../loadtest/results/20261027T181102Z_analysis_baseline.txt) | 1 analysis/s for 3 min (mock LLM, 0.8 s) | `analysis_e2e` p50 35.7 s, p95 52.3 s; all 170 completed with `llmStatus` stored. **Caveat:** the JD marker was digits, which PII redaction replaced with `[PHONE_NUMBER]`, so almost every analysis was an LLM cache hit. This row measures queue time plus cache lookup, not an LLM call (harness fixed afterwards) | none set (harness gate p95 < 15 s) | FAIL |
-| [mixed](../loadtest/results/20261027T181432Z_mixed_baseline.txt) | ramp to 6 iterations/s (10% upload, 50% browse, 30% match, 10% analysis) | **uploads: 129 of 238 (54%) not PARSED within 90 s**; match: 61 of 157 (39%) timed out; `ingestion_e2e` p95 63 s; `match_e2e` p95 78 s | text p95 < 3.5 s | FAIL |
-| [ingestion](../loadtest/results/20261027T182114Z_ingestion_baseline.txt) | ramp 0.5, 1, 2 uploads/s (50% text PDF, 25% DOCX, 25% scans) | text p95 79 s, OCR p95 69 s; **92 of 141 (65%) not PARSED within 90 s**; 64 iterations dropped. Uncontended minimum: text 548 ms, OCR 5.6 s | text p95 < 3.5 s, OCR p95 < 8 s | FAIL under load; single requests meet both targets |
+| match | 1, 2, 4 new-JD matches/s, 2 min each | `match_e2e` p50 26.8 s, p95 81 s; **151 of 533 (28%) timed out**; 309 iterations dropped (no free VU) | none set (harness gate p95 < 10 s) | FAIL |
+| analysis | 1 analysis/s for 3 min (mock LLM, 0.8 s) | `analysis_e2e` p50 35.7 s, p95 52.3 s; all 170 completed with `llmStatus` stored. **Caveat:** the JD marker was digits, which PII redaction replaced with `[PHONE_NUMBER]`, so almost every analysis was an LLM cache hit. This row measures queue time plus cache lookup, not an LLM call (harness fixed afterwards) | none set (harness gate p95 < 15 s) | FAIL |
+| mixed | ramp to 6 iterations/s (10% upload, 50% browse, 30% match, 10% analysis) | **uploads: 129 of 238 (54%) not PARSED within 90 s**; match: 61 of 157 (39%) timed out; `ingestion_e2e` p95 63 s; `match_e2e` p95 78 s | text p95 < 3.5 s | FAIL |
+| ingestion | ramp 0.5, 1, 2 uploads/s (50% text PDF, 25% DOCX, 25% scans) | text p95 79 s, OCR p95 69 s; **92 of 141 (65%) not PARSED within 90 s**; 64 iterations dropped. Uncontended minimum: text 548 ms, OCR 5.6 s | text p95 < 3.5 s, OCR p95 < 8 s | FAIL under load; single requests meet both targets |
 
 What held up:
 - **API layer:** 0 failed HTTP requests out of 180,791 across the four runs. Read endpoints stayed fast under the heaviest load: `GET /v1/resumes` p95 28 ms and `GET /v1/usage` p95 33 ms in the mixed run.
@@ -81,7 +81,7 @@ must keep ticking while a handler does blocking inference (0 ticks on the old wo
 ## Finding 2: concurrent OCR in threads hangs (regression from the Finding 1 fix)
 
 Moving parsing into threads let both parse slots run PyMuPDF/Tesseract at the same time. In the
-[first after-fix ingestion run](../loadtest/results/20261027T185605Z_ingestion_afterfix.txt) two OCR
+first after-fix ingestion run two OCR
 jobs started together and took **4 min 51 s and 12 min 43 s** (a lone OCR job takes ~7 s); the parse
 queue processed nothing else meanwhile, so only 11 of 139 uploads reached PARSED. PyMuPDF doesn't
 support concurrent use from several threads, and Tesseract's OpenMP threads competed with PyTorch's
@@ -111,14 +111,14 @@ where the image baked the Hugging Face models. Each container start therefore re
 
 | Scenario | Baseline | After all fixes | Notes |
 |---|---|---|---|
-| smoke, **cold** worker | match never ran (stuck in queue) | [17/17 checks](../loadtest/results/20261027T193341Z_smoke_cachefix.txt); match 0.53 s, analysis 1.55 s (real mock-LLM call) | the original bug |
-| [analysis](../loadtest/results/20261027T190959Z_analysis_afterfix.txt), 1/s for 3 min | p95 52.3 s (and mostly LLM cache hits) | p95 **14.3 s**, median 1.05 s, 181/181 stored, every one a real mock-LLM call; all thresholds pass | |
-| [ingestion](../loadtest/results/20261027T192541Z_ingestion_afterfix2.txt), ramp to 2/s | 49 of 141 PARSED (35%); text p95 79 s, OCR p95 69 s | **70 of 144 PARSED (49%)**; text p95 77 s, OCR p95 67 s | now a throughput ceiling, see below |
-| [match](../loadtest/results/20261027T200246Z_match_afterfix2.txt), 1/2/4 per s | 382 of 533 scored (72%); median 26.8 s, p95 81 s | 338 of 576 scored (58%); **median 2.1 s**, p95 74 s | median fixed (stalls gone), but completion within 90 s is lower; see throughput note |
-| [mixed](../loadtest/results/20261027T201108Z_mixed_afterfix2.txt), ramp to 6/s | uploads 46% PARSED; match 61% scored, p95 78 s | uploads 29% PARSED; **match 99% scored**, p95 55 s; analysis p95 12 s | uploads now queue behind serialized OCR; reads fast (resume list p95 45 ms) |
+| smoke, **cold** worker | match never ran (stuck in queue) | 17/17 checks; match 0.53 s, analysis 1.55 s (real mock-LLM call) | the original bug |
+| analysis, 1/s for 3 min | p95 52.3 s (and mostly LLM cache hits) | p95 **14.3 s**, median 1.05 s, 181/181 stored, every one a real mock-LLM call; all thresholds pass | |
+| ingestion, ramp to 2/s | 49 of 141 PARSED (35%); text p95 79 s, OCR p95 69 s | **70 of 144 PARSED (49%)**; text p95 77 s, OCR p95 67 s | now a throughput ceiling, see below |
+| match, 1/2/4 per s | 382 of 533 scored (72%); median 26.8 s, p95 81 s | 338 of 576 scored (58%); **median 2.1 s**, p95 74 s | median fixed (stalls gone), but completion within 90 s is lower; see throughput note |
+| mixed, ramp to 6/s | uploads 46% PARSED; match 61% scored, p95 78 s | uploads 29% PARSED; **match 99% scored**, p95 55 s; analysis p95 12 s | uploads now queue behind serialized OCR; reads fast (resume list p95 45 ms) |
 
-(An earlier after-fix [match](../loadtest/results/20261027T190136Z_match_afterfix.txt) and
-[mixed](../loadtest/results/20261027T191332Z_mixed_afterfix.txt) run overlapped the Finding 2 OCR hang
+(An earlier after-fix match and
+mixed run overlapped the Finding 2 OCR hang
 and is kept only as a record.)
 
 **Throughput didn't improve.** Worker logs for the after-fix match run show 396 matches completed in
@@ -202,8 +202,8 @@ sampling is planned at 0.2. Export was verified: Tempo held traces from `resumat
 `resumatch-ml-worker` after the runs.
 
 **Clean pair: `mixed` run on, then off, back to back**
-([on](../loadtest/results/20261028T081502Z_mixed_otelrepro_on.txt),
-[off](../loadtest/results/20261028T082244Z_mixed_otelrepro_off.txt)):
+(on,
+off):
 
 | Metric | Tracing off | Tracing on | Difference |
 |---|---|---|---|
@@ -217,13 +217,13 @@ sampling is planned at 0.2. Export was verified: Tempo held traces from `resumat
 | Match p50 / p95 | 23.1 s / 43.7 s | 31.0 s / 44.9 s | p50 dominated by queueing at saturation |
 
 **`match` scenario pair**
-([off](../loadtest/results/20261028T072602Z_match_otel_off.txt),
-[on](../loadtest/results/20261028T074446Z_match_otel_on.txt)): scored within 90 s 391/609 (64%) off vs
+(off,
+on): scored within 90 s 391/609 (64%) off vs
 404/606 (66%) on; match p50 3.6 s vs 4.1 s; 0 failed requests in both. The idle smoke match was
 2.10 s off vs 2.08 s on.
 
 **One incident, not reproduced.** The first tracing-on `mixed` run
-([file](../loadtest/results/20261028T075323Z_mixed_otel_on.txt)) degraded badly: 8.8% of requests
+(file) degraded badly: 8.8% of requests
 failed and `GET /v1/resumes` p95 reached 15.4 s. It started minutes after the `otel-lgtm` container
 did, and that container averaged 56% CPU (peaks of 99%) during the run, against 8% in the repeat. A
 repeat run with the same settings had 0 failures. The likely cause is the co-located backend's
@@ -240,8 +240,8 @@ effect on the ML pipeline, so smaller effects there can't be resolved with these
 
 `loadtest/memory/measure.sh` restarts `ml-worker` with a memory limit, then processes one fixture at a
 time while sampling `docker stats` every ~0.5 s. The text row includes the first-use load of the
-embedding model. Raw files: [2 GB](../loadtest/results/20261027T182737Z_memory_2g.md),
-[1 GB](../loadtest/results/20261027T183127Z_memory_1g.md).
+embedding model. Raw files: 2 GB,
+1 GB.
 
 | Fixture | Peak MiB (2 GB limit) | Peak MiB (1 GB limit) |
 |---|---|---|

@@ -1,4 +1,4 @@
-"""Golden fixtures F1-F7 (docs/ITEM2_CURRENT_STATUS_SPECIFICATION.md) on the unified engine."""
+"""Golden fixtures F1-F7 on the unified engine."""
 
 from fractions import Fraction as F
 

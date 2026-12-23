@@ -1,7 +1,7 @@
 # Pre-deploy checklist (non-model work)
 
 Written 2026-12-06 (IST). Covers experience, speed, reliability and security. Model and scoring work is
-tracked in `docs/NEXT_SESSION_PROMPT.md`. API-key rate limits are out of scope for now (owner decision).
+kept separate. API-key rate limits are out of scope for now (owner decision).
 Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 
 ## A. Repo and CI

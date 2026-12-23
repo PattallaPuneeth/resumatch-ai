@@ -1,7 +1,7 @@
 # ResuMatch AI — Items 1 + 2: Unified Final Rules (v3.0 DRAFT)
 
 **Status:** design sheet agreed with the owner on 2026-11-11. It replaces the overlap between
-`ITEM1_CURRENT_STATUS_SPECIFICATION.md` (V1–V18) and `ITEM2_CURRENT_STATUS_SPECIFICATION.md`.
+`ITEM1_CURRENT_STATUS_SPECIFICATION.md` (V1–V18) and `ITEM2_CURRENT_STATUS_SPECIFICATION.md` (both now only in git history).
 Where those two disagree, this sheet decides. Nothing here is implemented yet; section 11 lists the build order.
 
 ## 0. Owner decisions (locked)

@@ -124,3 +124,26 @@ ml/eval/datasets_local/
 # owner-supplied labeled pairs (real resumes) and evaluation outputs
 eval-inbox/*
 !eval-inbox/README.txt
+
+# local notes and raw load-test output, kept on this PC only
+OVERNIGHT_SUMMARY_2026-10-29.md
+docs/HANDOFF_ITEM12.md
+docs/HANDOVER_ANTIGRAVITY.md
+docs/HELPER_GUIDES_FROM_LABELLING_AI.md
+docs/HELPER_GUIDES_TEST_RESULTS.md
+docs/ITEM1_AI_TOOL_REFERENCE_DOSSIER.md
+docs/ITEM1_CURRENT_STATUS_SPECIFICATION.md
+docs/ITEM1_GAP_FINDING_PROMPT.md
+docs/ITEM2_AI_TOOL_REFERENCE_DOSSIER.md
+docs/ITEM2_CURRENT_STATUS_SPECIFICATION.md
+docs/ITEM2_GAP_FINDING_PROMPT.md
+docs/NEXT_SESSION_PROMPT.md
+docs/PROMPT_READER_V6.md
+docs/RESUME_READER_V6_RUN.md
+docs/RULES_DRAFT_STRICTNESS.md
+docs/RULES_V2_DRAFT.md
+docs/eval/ML_WORK_PROGRESS.md
+docs/overnight/
+docs/rule_review_claude/
+loadtest/results/*
+!loadtest/results/.gitkeep
