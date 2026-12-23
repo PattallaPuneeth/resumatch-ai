@@ -341,7 +341,7 @@ function AnalyzePageContent() {
         title: jdData.title,
         company: jdData.company,
         matchScore: matchResult.item1Result?.score ?? null,
-        date: new Date().toLocaleDateString(),
+        date: new Date().toLocaleDateString('en-IN'),
       };
 
       setResumeMatchHistory((prev) => {
@@ -459,9 +459,9 @@ function AnalyzePageContent() {
             <div
               data-testid="analysis-progress-banner"
               role="status"
-              className="rise-in relative overflow-hidden rounded-2xl bg-accent p-5 pb-6"
+              className="rise-in relative overflow-hidden rounded-lg bg-accent p-5 pb-6"
             >
-              <p className="text-lg font-bold tracking-tight">Reading your resume</p>
+              <p className="text-lg font-bold">Reading your resume</p>
               <p className="mt-0.5">{progressStep || 'Processing your request...'}</p>
               <span className="progress-sweep absolute bottom-0 left-0 h-1.5 w-1/3 bg-primary" aria-hidden="true" />
             </div>

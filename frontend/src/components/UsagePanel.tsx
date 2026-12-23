@@ -22,7 +22,7 @@ export function formatDate(isoString: string | null): string {
   if (!isoString) return 'Never';
   try {
     const d = new Date(isoString);
-    return d.toLocaleDateString(undefined, {
+    return d.toLocaleDateString('en-IN', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -131,7 +131,7 @@ export function UsagePanel({ layout = 'row', className = '' }: UsagePanelProps) 
           const state: MeterUsageState | undefined = usage.meters[key];
           if (!state) return null;
 
-          const show = (n: number) => (key === 'resume_storage_bytes' ? formatBytes(n) : n.toLocaleString());
+          const show = (n: number) => (key === 'resume_storage_bytes' ? formatBytes(n) : n.toLocaleString('en-IN'));
           const isUnlimited = state.unlimited || state.limit === null;
           const percent =
             state.percent ?? (isUnlimited ? 0 : Math.min(100, Math.floor((state.used * 100) / (state.limit || 1))));

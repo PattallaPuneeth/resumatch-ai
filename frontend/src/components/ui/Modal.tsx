@@ -82,10 +82,10 @@ export function Modal({ isOpen, onClose, title, description, children, className
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`dialog-sheet max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[0_24px_60px_-20px_hsl(158_40%_8%/0.5)] focus:outline-none sm:rounded-2xl sm:p-6 ${className}`}
+        className={`dialog-sheet max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-xl bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[0_24px_60px_-20px_hsl(158_40%_8%/0.5)] focus:outline-none sm:rounded-lg sm:p-6 ${className}`}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 id={titleId} className="pt-2 text-xl font-bold tracking-tight">
+          <h2 id={titleId} className="pt-2 text-xl font-bold">
             {title}
           </h2>
           <button

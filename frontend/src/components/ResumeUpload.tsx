@@ -189,7 +189,7 @@ export function ResumeUpload({ onUploadSuccess, className }: ResumeUploadProps) 
             fileInputRef.current?.click();
           }
         }}
-        className={`focus-ring group mt-4 flex select-none items-center gap-4 rounded-2xl border-2 border-dashed p-5 transition-colors duration-200 sm:gap-6 sm:p-8 ${
+        className={`focus-ring group mt-4 flex select-none items-center gap-4 rounded-lg border-2 border-dashed p-5 transition-colors duration-200 sm:gap-6 sm:p-8 ${
           isDragging
             ? 'border-foreground bg-agree'
             : isUploading
@@ -197,14 +197,9 @@ export function ResumeUpload({ onUploadSuccess, className }: ResumeUploadProps) 
               : 'cursor-pointer border-input bg-background hover:border-primary hover:bg-accent active:bg-agree/50'
         }`}
       >
-        {/* The two inks meeting: the sheet both readers will see */}
-        <span className="relative h-14 w-14 shrink-0 sm:h-16 sm:w-16" aria-hidden="true">
-          <span className="absolute left-0 top-0 h-11 w-9 rounded-md bg-strict mix-blend-multiply transition-transform duration-300 group-hover:translate-x-1 sm:h-[3.25rem] sm:w-11" />
-          <span className="absolute bottom-0 right-0 h-11 w-9 rounded-md bg-lenient mix-blend-multiply transition-transform duration-300 group-hover:-translate-x-1 sm:h-[3.25rem] sm:w-11" />
-          <Upload className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2" strokeWidth={2.5} />
-        </span>
+        <Upload className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
         <span>
-          <span className="block text-lg font-bold leading-snug tracking-tight">
+          <span className="block text-lg font-bold leading-snug">
             <span className="pointer-coarse-only">Choose your resume</span>
             <span className="pointer-fine-only">Drop your resume here, or click to choose</span>
           </span>

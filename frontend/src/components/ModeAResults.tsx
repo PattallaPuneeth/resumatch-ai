@@ -40,7 +40,7 @@ export function ModeAResults({ data, className = '', onFixBullet }: ModeAResults
           <section
             aria-labelledby="ai-summary-heading"
             data-testid="mode-a-llm-explanation"
-            className="rounded-2xl bg-agree p-5 sm:p-6"
+            className="panel panel-pad"
           >
             <h3 id="ai-summary-heading" className="panel-title">
               Summary and next steps
@@ -142,7 +142,7 @@ export function ModeAResults({ data, className = '', onFixBullet }: ModeAResults
                 <span
                   data-testid={`role-score-${idx}`}
                   title="How close this role is to your resume"
-                  className="text-lg font-extrabold"
+                  className="text-lg font-bold"
                 >
                   {role.similarityScore}
                 </span>

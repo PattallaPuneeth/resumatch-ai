@@ -1,13 +1,18 @@
 import type { Metadata, Viewport } from 'next';
-import { Mona_Sans } from 'next/font/google';
+import { Mukta } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/providers';
 import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
 
 // Self-hosted at build time by next/font: no request to Google from the browser.
-// One variable face for everything; headings use its wide cut (see .font-display).
-const monaSans = Mona_Sans({ subsets: ['latin'], display: 'swap', axes: ['wdth'], variable: '--font-sans' });
+// Mukta is a plain, readable face by the Indian foundry Ek Type.
+const mukta = Mukta({
+  subsets: ['latin'],
+  display: 'swap',
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+});
 
 export const metadata: Metadata = {
   title: 'ResuMatch AI - Resume Matching & Improvement',
@@ -20,7 +25,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
-  themeColor: '#f4f8f6',
+  themeColor: '#ffffff',
 };
 
 export default function RootLayout({
@@ -29,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={monaSans.variable}>
+    <html lang="en-IN" className={mukta.variable}>
       <body className="flex min-h-dvh flex-col">
         <a
           href="#main-content"

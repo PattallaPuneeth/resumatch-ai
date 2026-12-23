@@ -93,7 +93,7 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
         </div>
       ) : (
         <div className="shrink-0">
-          <p data-testid="mode-b-match-score" className="text-2xl font-extrabold tracking-tight">
+          <p data-testid="mode-b-match-score" className="text-2xl font-bold">
             Not scored
           </p>
           <p data-testid="item1-no-score" className="text-sm text-muted-foreground">
@@ -254,7 +254,7 @@ export function ModeBResults({ analysis, matchResult, className = '' }: ModeBRes
                     data-testid={`improvement-item-${idx}`}
                     className="grid grid-cols-[2.5rem_1fr] py-4 leading-relaxed [overflow-wrap:anywhere]"
                   >
-                    <span className="text-xl font-extrabold text-primary">#{priority}</span>
+                    <span className="text-xl font-bold text-primary">#{priority}</span>
                     <div className="space-y-1">
                       <p className="font-bold">{action}</p>
                       {reason && <p className="text-sm text-muted-foreground">Why: {reason}</p>}

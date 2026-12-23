@@ -28,6 +28,8 @@ const connectSrc = ["'self'", localConnectOrigins, ...extraConnectOrigins].join(
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Hides the round "N" button Next.js shows while developing
+  devIndicators: false,
   output: 'standalone',
   async rewrites() {
     return [

@@ -54,7 +54,7 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
-        // Reader inks: sky = strict, lemon = non-strict, green = both agree
+        // Reader labels, and the tint behind a tick
         strict: { DEFAULT: 'hsl(var(--strict))', soft: 'hsl(var(--strict-soft))' },
         lenient: { DEFAULT: 'hsl(var(--lenient))', soft: 'hsl(var(--lenient-soft))' },
         agree: 'hsl(var(--agree))',

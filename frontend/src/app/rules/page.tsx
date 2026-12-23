@@ -59,7 +59,7 @@ export default function RulesPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-14" data-testid="rules-page">
       <header className="max-w-3xl">
-        <h1 className="font-display text-4xl sm:text-5xl">How we calculate your match</h1>
+        <h1 className="font-display text-3xl sm:text-4xl">How we calculate your match</h1>
         <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
           This is the outline: what we look at, and in what order. Our exact rules and weights are our own work, so we
           keep those private.
@@ -94,7 +94,7 @@ export default function RulesPage() {
                     {i + 1}
                   </span>
                   <div>
-                    <h3 className="text-lg font-bold tracking-tight">{step.title}</h3>
+                    <h3 className="text-lg font-bold">{step.title}</h3>
                     <p className="mt-0.5 leading-relaxed text-muted-foreground">{step.detail}</p>
                   </div>
                 </li>
@@ -109,7 +109,7 @@ export default function RulesPage() {
             <dl className="mt-5 grid gap-x-10 gap-y-5 sm:grid-cols-2">
               {FACTORS.map((f) => (
                 <div key={f.name}>
-                  <dt className="text-lg font-bold tracking-tight">{f.name}</dt>
+                  <dt className="text-lg font-bold">{f.name}</dt>
                   <dd className="leading-relaxed text-muted-foreground">{f.text}</dd>
                 </div>
               ))}
@@ -124,9 +124,9 @@ export default function RulesPage() {
               Every match shows two answers side by side. Both use the same facts from your resume. Decide which reading
               fits the job you are applying to. We do not pick one for you.
             </p>
-            <div className="mt-5 grid overflow-hidden rounded-2xl md:grid-cols-[1fr_2.5rem_1fr]">
-              <div className="bg-strict p-5 sm:p-6">
-                <h3 className="text-xl font-bold tracking-tight">Strict reader</h3>
+            <div className="panel mt-5 grid divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
+              <div className="p-5 sm:p-6">
+                <h3 className="text-xl font-bold">Strict reader</h3>
                 <p className="mt-2 leading-relaxed">
                   Works like a hard first screen. Wants the main skills clearly shown in your work and leaves little room
                   for gaps.
@@ -135,9 +135,8 @@ export default function RulesPage() {
                   Use it when the company is picky, the job lists must-haves, or many people apply.
                 </p>
               </div>
-              <div className="h-7 bg-agree md:h-auto" aria-hidden="true" />
-              <div className="bg-lenient p-5 sm:p-6">
-                <h3 className="text-xl font-bold tracking-tight">Non-strict reader</h3>
+              <div className="p-5 sm:p-6">
+                <h3 className="text-xl font-bold">Non-strict reader</h3>
                 <p className="mt-2 leading-relaxed">
                   Works like a flexible recruiter. Gives some credit for close skills you have used, and allows small gaps
                   you could learn.
@@ -156,7 +155,7 @@ export default function RulesPage() {
             <div className="mt-5 grid gap-6 sm:grid-cols-3">
               {BANDS.map((b) => (
                 <div key={b.name}>
-                  <h3 className="text-xl font-extrabold tracking-tight">{b.name}</h3>
+                  <h3 className="text-xl font-bold">{b.name}</h3>
                   <BandScale band={b.name} className="mt-2" />
                   <p className="mt-3 leading-relaxed text-muted-foreground">{b.text}</p>
                 </div>

@@ -48,7 +48,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-border bg-background pt-[env(safe-area-inset-top,0px)]">
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-card pt-[env(safe-area-inset-top,0px)]">
         <div className="mx-auto flex h-[var(--header-h)] w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-8">
             <Link href="/" className="focus-ring flex min-h-[44px] items-center gap-2 rounded-lg">
@@ -72,7 +72,7 @@ export function Navbar() {
                       {active && (
                         <motion.span
                           layoutId="nav-ink"
-                          className="absolute inset-x-1.5 bottom-[9px] h-2.5 rounded-sm bg-agree"
+                          className="absolute inset-x-3 bottom-1 h-0.5 bg-primary"
                           transition={SPRING}
                           aria-hidden="true"
                         />
@@ -143,7 +143,7 @@ export function Navbar() {
                       {active && (
                         <motion.span
                           layoutId="tab-ink"
-                          className="absolute inset-0 rounded-full bg-agree"
+                          className="absolute inset-0 rounded-full bg-accent"
                           transition={SPRING}
                           aria-hidden="true"
                         />

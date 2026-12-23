@@ -111,7 +111,7 @@ export function MatchHistoryList({
           <ul className="mt-2 divide-y divide-border">
             {matches.map((item) => {
               const isActive = activeJobId === item.jobId;
-              const formattedDate = new Date(item.createdAt).toLocaleDateString(undefined, {
+              const formattedDate = new Date(item.createdAt).toLocaleDateString('en-IN', {
                 month: 'short',
                 day: 'numeric',
                 year: 'numeric',

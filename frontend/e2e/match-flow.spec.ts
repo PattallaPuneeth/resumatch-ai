@@ -39,8 +39,8 @@ test('upload, live status, match: the verdict agrees with the score and history 
   await expect(page.getByTestId('resume-select-dropdown')).toContainText('e2e_backend_resume.pdf');
   await expect(page.getByText(/Target Job Matches \(0\)/)).toBeVisible();
   await page.getByTestId('mode-b-btn').click();
-  await page.getByPlaceholder('e.g. Senior Backend Engineer').fill('Backend Platform Engineer');
-  await page.getByPlaceholder('e.g. Acme Corporation').fill('E2E Payments');
+  await page.getByPlaceholder('e.g. Java Developer').fill('Backend Platform Engineer');
+  await page.getByPlaceholder('e.g. Company A').fill('E2E Payments');
   await page.locator('textarea').first().fill(BACKEND_JOB);
   await page.getByRole('button', { name: 'Match & Analyze JD' }).click();
 

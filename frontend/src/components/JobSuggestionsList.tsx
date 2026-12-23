@@ -27,7 +27,7 @@ export function JobSuggestionsList({
   onQuotaConsumed,
   className = '',
 }: JobSuggestionsListProps) {
-  const [location, setLocation] = useState('');
+  const [location, setLocation] = useState('India');
   const [seniority, setSeniority] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,7 +102,7 @@ export function JobSuggestionsList({
           id="suggest-location"
           label="Location (optional)"
           type="text"
-          placeholder="e.g. Remote, New York, NY"
+          placeholder="e.g. Bengaluru, Hyderabad, Remote"
           maxLength={100}
           value={location}
           onChange={(e) => setLocation(e.target.value)}
@@ -111,7 +111,7 @@ export function JobSuggestionsList({
           id="suggest-seniority"
           label="Seniority (optional)"
           type="text"
-          placeholder="e.g. Senior, Lead, Mid-Level"
+          placeholder="e.g. Fresher, Senior, Lead"
           maxLength={50}
           value={seniority}
           onChange={(e) => setSeniority(e.target.value)}
@@ -193,7 +193,7 @@ export function JobSuggestionsList({
                   {/* Exact score, never rounded or altered */}
                   <div
                     data-testid={`suggestion-score-${idx}`}
-                    className="shrink-0 text-xl font-extrabold tracking-tight"
+                    className="shrink-0 text-xl font-bold"
                   >
                     {job.matchScore}%
                   </div>
@@ -207,7 +207,7 @@ export function JobSuggestionsList({
                 )}
 
                 <p className="mt-2 flex flex-wrap items-center justify-between gap-x-4 text-sm text-muted-foreground">
-                  <span>Found {new Date(job.fetchedAt).toLocaleDateString()}</span>
+                  <span>Found {new Date(job.fetchedAt).toLocaleDateString('en-IN')}</span>
                   {urlValidation.isValid ? (
                     <a
                       href={urlValidation.safeUrl}

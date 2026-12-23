@@ -3,8 +3,9 @@
 import React from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
-import { BandScale } from '@/components/ui/BandScale';
+import { BandScale, BAND_TEXT } from '@/components/ui/BandScale';
 import { Notice } from '@/components/ui/Notice';
+import { ImprovePlan } from '@/components/ImprovePlan';
 import type { FitBand, TwoModeResult } from '@/lib/apiClient';
 
 const BANDS: FitBand[] = ['No Fit', 'Potential Fit', 'Good Fit'];
@@ -17,19 +18,17 @@ function Reading({
   band,
   reason,
   testId,
-  className,
 }: {
   title: string;
   hint: string;
   band: FitBand;
   reason?: string;
   testId: string;
-  className: string;
 }) {
   return (
-    <div data-testid={testId} className={`min-w-0 p-5 sm:p-6 ${className}`}>
+    <div data-testid={testId} className="min-w-0 p-5 sm:p-6">
       <h3 className="font-semibold">{title}</h3>
-      <p className="font-display mt-1 text-[2rem] sm:text-[2.35rem]">{band}</p>
+      <p className={`mt-0.5 text-[1.75rem] font-bold leading-tight ${BAND_TEXT[band]}`}>{band}</p>
       <BandScale band={band} className="mt-3" />
       <p className="mt-4 leading-relaxed">{reason ?? hint}</p>
     </div>
@@ -44,7 +43,7 @@ function Pips({ shown, total }: { shown: number; total: number }) {
       {Array.from({ length: total }, (_, i) => (
         <span
           key={i}
-          className={`h-4 w-4 rounded-[4px] ${i < shown ? 'bg-agree' : 'border-2 border-dashed border-input'}`}
+          className={`h-3 w-3 rounded-[2px] ${i < shown ? 'bg-primary' : 'border border-input'}`}
         />
       ))}
     </span>
@@ -116,42 +115,29 @@ export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
     r.evidence_level === 'owned' || r.evidence_level === 'used' || Boolean(r.accepted_alternative);
   const shown = requirements.filter(isShown);
   const notShown = requirements.filter((r) => !isShown(r));
-  const distance = Math.abs(BANDS.indexOf(strict) - BANDS.indexOf(lenient));
 
   return (
     <section data-testid="two-mode-panel" aria-label="Strict and non-strict reading" className="space-y-5">
-      {/* Two inks. How much they overlap is how much the two readers agree. */}
-      <div
-        className={`grid overflow-hidden rounded-2xl ${
-          distance === 0
-            ? 'md:grid-cols-[1fr_minmax(8rem,0.42fr)_1fr]'
-            : distance === 1
-              ? 'md:grid-cols-[1fr_2.5rem_1fr]'
-              : 'md:grid-cols-2'
-        }`}
-      >
-        <Reading
-          testId="band-strict"
-          title="Strict reader"
-          band={strict}
-          hint="Every must-have has to be shown in the resume."
-          reason={ex?.strict_reader}
-          className="ink-from-left bg-strict"
-        />
-        {distance === 0 && (
-          <p className="flex items-center justify-center bg-agree px-4 py-4 text-center text-lg font-bold leading-snug">
-            Both readers agree
-          </p>
+      <div className="panel">
+        <div className="grid divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
+          <Reading
+            testId="band-strict"
+            title="Strict reader"
+            band={strict}
+            hint="Every must-have has to be shown in the resume."
+            reason={ex?.strict_reader}
+          />
+          <Reading
+            testId="band-lenient"
+            title="Non-strict reader"
+            band={lenient}
+            hint="Accepts people who can learn the missing parts quickly."
+            reason={ex?.lenient_reader}
+          />
+        </div>
+        {strict === lenient && (
+          <p className="border-t border-border px-5 py-3 font-semibold sm:px-6">Both readers agree</p>
         )}
-        {distance === 1 && <div className="h-7 bg-agree md:h-auto" aria-hidden="true" />}
-        <Reading
-          testId="band-lenient"
-          title="Non-strict reader"
-          band={lenient}
-          hint="Accepts people who can learn the missing parts quickly."
-          reason={ex?.lenient_reader}
-          className="ink-from-right bg-lenient"
-        />
       </div>
 
       <div className="panel panel-pad space-y-5">
@@ -208,11 +194,13 @@ export function TwoModePanel({ twoMode }: { twoMode: TwoModeResult }) {
       </div>
 
       {ex?.one_change && (
-        <div data-testid="two-mode-one-change" className="rounded-2xl bg-agree p-5 sm:p-6">
-          <h3 className="text-lg font-bold tracking-tight">One change that could raise your band</h3>
+        <div data-testid="two-mode-one-change" className="panel panel-pad">
+          <h3 className="text-lg font-bold">One change that could raise your band</h3>
           <p className="mt-1.5 max-w-[70ch] text-[1.0625rem] leading-relaxed">{ex.one_change}</p>
         </div>
       )}
+
+      <ImprovePlan items={twoMode.improve} />
 
       {requirements.length > 0 && (
         <div className="panel grid gap-x-10 gap-y-8 p-5 sm:p-6 md:grid-cols-2">

@@ -228,7 +228,7 @@ export function BulletEditor({
               maxLength={100}
               value={targetSkill}
               onChange={(e) => setTargetSkill(e.target.value)}
-              placeholder="e.g. Distributed Systems, PostgreSQL"
+              placeholder="e.g. Java, PostgreSQL"
               className="field"
             />
           </div>
@@ -293,7 +293,7 @@ export function BulletEditor({
       {result && result.options && result.options.length > 0 && (
         <div className="rise-in mt-8 border-t border-border pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-lg font-bold tracking-tight">Suggested Rewrites ({result.options.length})</h3>
+            <h3 className="text-lg font-bold">Suggested Rewrites ({result.options.length})</h3>
             <span className="chip chip-shown">Uses only facts from your resume</span>
           </div>
 

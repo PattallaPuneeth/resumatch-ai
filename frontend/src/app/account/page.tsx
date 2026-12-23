@@ -1,5 +1,6 @@
 'use client';
 
+import { HealthDashboard } from '@/components/HealthDashboard';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/authContext';
@@ -123,6 +124,8 @@ export default function AccountPage() {
           Delete Account
         </Button>
       </section>
+
+      <HealthDashboard />
 
       <Modal
         isOpen={showDeleteModal}

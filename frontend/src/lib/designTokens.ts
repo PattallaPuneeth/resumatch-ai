@@ -13,22 +13,22 @@ export const designTokens = {
   colors: {
     // Surfaces
     surfaceBase: '#ffffff',
-    surfaceSubtle: '#f4f8f6',
-    surfaceMuted: '#edf3f0',
-    surfaceDark: '#112d21',
+    surfaceSubtle: '#f6f7f8',
+    surfaceMuted: '#f1f2f4',
+    surfaceDark: '#1a1f23',
     surfaceElevated: '#ffffff',
 
     // Inks / Text
-    inkPrimary: '#11221c',
-    inkSecondary: '#384d44',
-    inkMuted: '#4e5f58',
-    inkOnDark: '#f4f8f6',
+    inkPrimary: '#1a1f23',
+    inkSecondary: '#3a4147',
+    inkMuted: '#50575e',
+    inkOnDark: '#f6f7f8',
 
     // Brand Accent (Deep Green)
     brandText: '#0a5c38',
     brandUi: '#0a5c38',
-    brandBg: '#e3f5d6',
-    brandBorder: '#99d66b',
+    brandBg: '#e6f4ed',
+    brandBorder: '#c8e5d6',
 
     // Semantic - Danger / Error / Deletion
     dangerText: '#7c1d13',
@@ -43,14 +43,14 @@ export const designTokens = {
     warningBorder: '#f9cb86',
 
     // Semantic - Info / Neutral
-    infoText: '#0b4765',
-    infoBg: '#e0f6ff',
-    infoBorder: '#9ee4ff',
+    infoText: '#0b3a5c',
+    infoBg: '#ecf2f8',
+    infoBorder: '#c3d3e2',
 
     // Borders & Dividers
-    borderSubtle: '#d7e0db',
-    borderUi: '#6c7f77',
-    borderDark: '#3d5c50',
+    borderSubtle: '#d7dbe0',
+    borderUi: '#6f7780',
+    borderDark: '#474e55',
 
     // Focus Ring
     focusRing: '#0a5c38',

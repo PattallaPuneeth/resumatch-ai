@@ -1,10 +1,9 @@
-/** Two sheets, one per reader, with the green overlap where they agree. */
-export function LogoMark({ className = 'h-8 w-8' }: { className?: string }) {
+/** A resume page with a tick. */
+export function LogoMark({ className = 'h-7 w-7' }: { className?: string }) {
   return (
-    <svg viewBox="4 3 24 26" className={className} aria-hidden="true">
-      <rect x="6" y="5" width="13" height="17" rx="2.5" className="fill-strict" />
-      <rect x="13" y="10" width="13" height="17" rx="2.5" className="fill-lenient" />
-      <path d="M13 12.500a2.500 2.500 0 0 1 2.500-2.500H19v9.500a2.500 2.500 0 0 1-2.500 2.500H13z" className="fill-primary" />
+    <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
+      <path d="M6 2h11l6 6v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" className="fill-primary" />
+      <path d="m9 15.500 3.500 3.500 6.500-7" fill="none" stroke="#fff" strokeWidth="2.500" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

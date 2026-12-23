@@ -158,7 +158,7 @@ export function AnalyzeSelector({
         </div>
 
         {resumes.length === 0 ? (
-          <div className="rounded-2xl bg-accent p-5">
+          <div className="rounded-lg bg-accent p-5">
             <p className="font-bold">No resumes uploaded yet.</p>
             <p className="mt-1">Please upload a resume first to begin analysis.</p>
             <Link href="/dashboard" className={buttonClass('primary', 'md', 'mt-4')}>
@@ -280,7 +280,7 @@ export function AnalyzeSelector({
                 required
                 maxLength={200}
                 enterKeyHint="next"
-                placeholder="e.g. Senior Backend Engineer"
+                placeholder="e.g. Java Developer"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
@@ -291,7 +291,7 @@ export function AnalyzeSelector({
                 required
                 maxLength={200}
                 enterKeyHint="next"
-                placeholder="e.g. Acme Corporation"
+                placeholder="e.g. Company A"
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
               />
@@ -329,7 +329,7 @@ export function AnalyzeSelector({
                     label="Location"
                     type="text"
                     maxLength={200}
-                    placeholder="e.g. Remote / New York, NY"
+                    placeholder="e.g. Pune, Bengaluru or Remote"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                   />
@@ -416,7 +416,7 @@ function ModeOption({
       aria-checked={checked}
       data-testid={testId}
       onClick={onSelect}
-      className={`focus-ring flex gap-3 rounded-2xl border-2 p-4 text-left transition-colors duration-150 ${
+      className={`focus-ring flex gap-3 rounded-lg border-2 p-4 text-left transition-colors duration-150 ${
         checked ? 'border-primary bg-accent' : 'border-border hover:border-input active:bg-secondary'
       }`}
     >

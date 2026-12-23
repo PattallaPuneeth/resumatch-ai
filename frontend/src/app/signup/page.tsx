@@ -83,7 +83,7 @@ function SignupForm() {
 
   if (recoveryCodes) {
     return (
-      <AuthFrame aside="Save these now. We cannot show them again.">
+      <AuthFrame>
         <div data-testid="recovery-codes-view">
           <h1 className="font-display text-3xl sm:text-4xl">Save Your Recovery Codes</h1>
           <p className="mt-3 text-muted-foreground">
@@ -91,7 +91,7 @@ function SignupForm() {
             password. Each code can only be used once. Store them securely.
           </p>
 
-          <ul className="mt-6 grid grid-cols-1 gap-x-4 rounded-2xl bg-secondary p-4 font-mono text-[0.9375rem] min-[360px]:grid-cols-2">
+          <ul className="mt-6 grid grid-cols-1 gap-x-4 rounded-lg bg-secondary p-4 font-mono text-[0.9375rem] min-[360px]:grid-cols-2">
             {recoveryCodes.map((code) => (
               <li key={code} className="py-1.5 text-center [overflow-wrap:anywhere]">
                 {code}
@@ -125,7 +125,7 @@ function SignupForm() {
   }
 
   return (
-    <AuthFrame aside="One resume, two honest readings.">
+    <AuthFrame>
       <h1 className="font-display text-3xl sm:text-4xl">Create an Account</h1>
       <p className="mt-3 text-muted-foreground">
         A username and a password is all it takes. Then upload a resume and compare it with a job.
@@ -151,7 +151,7 @@ function SignupForm() {
           value={username}
           disabled={isSubmitting}
           onChange={(e) => setUsername(e.target.value)}
-          placeholder="e.g. candidate_jane"
+          placeholder="e.g. person_a"
           hint="3 to 32 characters (letters, numbers, hyphens, underscores)."
         />
         <PasswordInput

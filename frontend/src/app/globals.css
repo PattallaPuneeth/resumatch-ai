@@ -3,44 +3,42 @@
 @tailwind utilities;
 
 /*
- * "Two inks" design system.
- * Every match is read twice. The strict reader is the sky ink, the non-strict reader is the lemon
- * ink, and where the two overlap (they agree) the page turns green. Green is therefore the brand,
- * the "selected" colour and the "shown in your resume" colour. Sky and lemon are never decoration.
+ * Plain and quiet on purpose: white, grey, one green. Colour is kept for meaning only
+ * (Good Fit green, Potential Fit amber, No Fit red).
  */
 @layer base {
   :root {
     color-scheme: light;
 
-    --background: 150 22% 96.5%;
-    --foreground: 158 32% 10%;
+    --background: 210 17% 97%;
+    --foreground: 210 14% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 158 32% 10%;
+    --card-foreground: 210 14% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 158 32% 10%;
+    --popover-foreground: 210 14% 12%;
 
     /* 7.3:1 on white */
     --primary: 154 80% 20%;
     --primary-foreground: 0 0% 100%;
     --primary-hover: 156 84% 14%;
 
-    --secondary: 150 20% 94%;
-    --secondary-foreground: 158 32% 10%;
-    --muted: 150 16% 91%;
+    --secondary: 210 16% 95%;
+    --secondary-foreground: 210 14% 12%;
+    --muted: 210 12% 90%;
     /* 6.6:1 on white, 6:1 on the page */
-    --muted-foreground: 156 10% 34%;
+    --muted-foreground: 210 8% 34%;
 
     /* Selected and "shown" */
-    --accent: 95 60% 90%;
+    --accent: 150 38% 93%;
     --accent-foreground: 154 80% 16%;
 
-    /* The two reader inks and their overprint */
-    --strict: 197 100% 81%;
-    --strict-soft: 198 100% 94%;
-    --lenient: 57 90% 70%;
-    --lenient-soft: 57 88% 90%;
-    --agree: 94 57% 63%;
+    /* Labels for the two readers, and the tint behind a tick */
+    --strict: 210 16% 92%;
+    --strict-soft: 210 40% 95%;
+    --lenient: 210 16% 92%;
+    --lenient-soft: 210 40% 95%;
+    --agree: 150 36% 84%;
 
     /* Needs attention */
     --highlight: 36 100% 92%;
@@ -51,12 +49,12 @@
     --destructive-foreground: 0 0% 100%;
     --destructive-soft: 8 100% 95.5%;
 
-    --border: 150 13% 86%;
+    --border: 210 12% 86%;
     /* 3.3:1 on white, so a field edge is visible by itself */
-    --input: 154 8% 55%;
+    --input: 210 7% 54%;
     --ring: 154 80% 20%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --header-h: 3.5rem;
     --tabbar-h: 0px;
@@ -103,12 +101,9 @@
     text-wrap: pretty;
   }
 
-  /* One face, two widths: headings use the wide cut */
   .font-display {
-    font-stretch: 112%;
-    font-weight: 750;
-    letter-spacing: -0.03em;
-    line-height: 1.06;
+    font-weight: 700;
+    line-height: 1.25;
   }
 
   mark {
@@ -153,13 +148,13 @@
   }
 
   .panel {
-    @apply rounded-2xl border border-border bg-card;
+    @apply rounded-lg border border-border bg-card;
   }
   .panel-pad {
     @apply p-4 sm:p-6;
   }
   .panel-title {
-    @apply text-lg font-bold leading-snug tracking-tight text-foreground;
+    @apply text-lg font-bold leading-snug text-foreground;
   }
 
   .field-label {
@@ -211,7 +206,7 @@
 
   /* Messages: colour plus icon plus words, never colour alone */
   .notice {
-    @apply flex items-start gap-3 rounded-xl p-3.5 text-sm leading-relaxed;
+    @apply flex items-start gap-3 rounded-lg p-3.5 text-sm leading-relaxed;
   }
   .notice-error {
     background: hsl(var(--destructive-soft));
@@ -285,13 +280,6 @@
   .progress-sweep {
     animation: sweep 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
   }
-  /* The two readings slide over each other once, when the result arrives */
-  .ink-from-left {
-    animation: inkLeft 700ms var(--ease-out);
-  }
-  .ink-from-right {
-    animation: inkRight 700ms var(--ease-out);
-  }
 }
 
 @keyframes pageFade {
@@ -324,17 +312,6 @@
     transform: translateX(300%);
   }
 }
-@keyframes inkLeft {
-  from {
-    transform: translateX(-12%);
-  }
-}
-@keyframes inkRight {
-  from {
-    transform: translateX(12%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -343,52 +320,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-}
-
-/* Landing hero: two fields of ink that slide over each other. Stacked on phones, side by side on laptops. */
-.hero-ink {
-  position: absolute;
-  inset: 0;
-  mix-blend-mode: multiply;
-  transition: clip-path 750ms var(--ease-out);
-}
-.hero-ink-strict {
-  clip-path: inset(0 0 36% 0);
-}
-.hero-ink-strict[data-reader='strict'] {
-  clip-path: inset(0 0 7% 0);
-}
-.hero-ink-strict[data-reader='lenient'] {
-  clip-path: inset(0 0 88% 0);
-}
-.hero-ink-lenient {
-  clip-path: inset(52% 0 0 0);
-}
-.hero-ink-lenient[data-reader='strict'] {
-  clip-path: inset(86% 0 0 0);
-}
-.hero-ink-lenient[data-reader='lenient'] {
-  clip-path: inset(7% 0 0 0);
-}
-@media (min-width: 1024px) {
-  .hero-ink-strict {
-    clip-path: inset(0 23% 0 0);
-  }
-  .hero-ink-strict[data-reader='strict'] {
-    clip-path: inset(0 6% 0 0);
-  }
-  .hero-ink-strict[data-reader='lenient'] {
-    clip-path: inset(0 88% 0 0);
-  }
-  .hero-ink-lenient {
-    clip-path: inset(0 0 0 60%);
-  }
-  .hero-ink-lenient[data-reader='strict'] {
-    clip-path: inset(0 0 0 86%);
-  }
-  .hero-ink-lenient[data-reader='lenient'] {
-    clip-path: inset(0 0 0 6%);
   }
 }
 

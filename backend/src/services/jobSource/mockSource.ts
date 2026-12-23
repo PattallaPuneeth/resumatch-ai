@@ -14,11 +14,11 @@ interface MockFixture {
 const MOCK_FIXTURES: MockFixture[] = [
   {
     title: 'Senior Backend Engineer',
-    company: 'CloudScale Technologies',
-    location: 'Remote',
+    company: 'Company A',
+    location: 'Remote, India',
     sourceUrl: 'https://boards.greenhouse.io/cloudscale/jobs/4829101',
     keywords: ['backend', 'python', 'fastapi', 'postgresql', 'docker', 'redis', 'microservices'],
-    description: `CloudScale Technologies is seeking a Senior Backend Engineer to build high-throughput, fault-tolerant REST and streaming services.
+    description: `Company A is seeking a Senior Backend Engineer to build high-throughput, fault-tolerant REST and streaming services.
 Requirements:
 - 5+ years building distributed backend services in Python (FastAPI, asyncio) or Node.js.
 - Strong database expertise with PostgreSQL, schema design, and index optimization.
@@ -27,11 +27,11 @@ Requirements:
   },
   {
     title: 'Full Stack Engineer',
-    company: 'Vanguard Systems',
-    location: 'New York, NY (Hybrid)',
+    company: 'Company B',
+    location: 'Bengaluru (Hybrid)',
     sourceUrl: 'https://jobs.lever.co/vanguardsystems/9821034',
     keywords: ['full stack', 'fullstack', 'react', 'typescript', 'nodejs', 'postgresql', 'docker'],
-    description: `Vanguard Systems is hiring a Full Stack Engineer to lead product feature development across web interfaces and backend APIs.
+    description: `Company B is hiring a Full Stack Engineer to lead product feature development across web interfaces and backend APIs.
 Requirements:
 - Proficiency in React, TypeScript, and modern state management.
 - Experience designing RESTful APIs in Node.js or Python.
@@ -40,11 +40,11 @@ Requirements:
   },
   {
     title: 'DevOps & Cloud Infrastructure Engineer',
-    company: 'Apex Infrastructure',
-    location: 'Remote',
+    company: 'Company C',
+    location: 'Remote, India',
     sourceUrl: 'https://jobs.ashbyhq.com/apex-infra/1102948',
     keywords: ['devops', 'infrastructure', 'docker', 'kubernetes', 'aws', 'terraform', 'ci/cd', 'linux'],
-    description: `Apex Infrastructure is seeking a DevOps Engineer to manage Kubernetes clusters and automated deployment pipelines.
+    description: `Company C is seeking a DevOps Engineer to manage Kubernetes clusters and automated deployment pipelines.
 Requirements:
 - Strong experience with Docker container orchestration and Kubernetes deployments.
 - Infrastructure-as-code using Terraform and AWS cloud services.
@@ -53,11 +53,11 @@ Requirements:
   },
   {
     title: 'Frontend Engineer',
-    company: 'PixelCraft Digital',
-    location: 'San Francisco, CA',
+    company: 'Company D',
+    location: 'Hyderabad',
     sourceUrl: 'https://boards.greenhouse.io/pixelcraft/jobs/7719203',
     keywords: ['frontend', 'react', 'typescript', 'nextjs', 'javascript', 'html', 'css'],
-    description: `PixelCraft Digital is looking for a Frontend Engineer to create intuitive web applications.
+    description: `Company D is looking for a Frontend Engineer to create intuitive web applications.
 Requirements:
 - Extensive experience with React, TypeScript, Next.js, and CSS design tokens.
 - Deep understanding of browser performance optimization, web vitals, and accessibility (WCAG).
@@ -65,11 +65,11 @@ Requirements:
   },
   {
     title: 'Machine Learning / AI Platform Engineer',
-    company: 'NeuralFlow Labs',
-    location: 'Remote',
+    company: 'Company E',
+    location: 'Remote, India',
     sourceUrl: 'https://jobs.lever.co/neuralflow/6620194',
     keywords: ['machine learning', 'ai', 'ml', 'python', 'pytorch', 'fastapi', 'docker'],
-    description: `NeuralFlow Labs is hiring an ML Platform Engineer to build scalable model serving pipelines.
+    description: `Company E is hiring an ML Platform Engineer to build scalable model serving pipelines.
 Requirements:
 - Experience deploying machine learning and NLP models into production using FastAPI and Docker.
 - Strong proficiency in Python, PyTorch or HuggingFace Transformers, and vector databases.
@@ -77,11 +77,11 @@ Requirements:
   },
   {
     title: 'Data Engineer',
-    company: 'DataStream Analytics',
-    location: 'Austin, TX (Remote)',
+    company: 'Company F',
+    location: 'Pune (Remote)',
     sourceUrl: 'https://jobs.ashbyhq.com/datastream/5519204',
     keywords: ['data engineer', 'python', 'sql', 'postgresql', 'spark', 'airflow', 'kafka'],
-    description: `DataStream Analytics is looking for a Data Engineer to develop robust batch and real-time streaming data pipelines.
+    description: `Company F is looking for a Data Engineer to develop robust batch and real-time streaming data pipelines.
 Requirements:
 - Advanced SQL and relational database tuning with PostgreSQL.
 - Experience with Apache Airflow orchestration and Apache Spark data processing.

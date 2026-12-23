@@ -87,9 +87,9 @@ function LoginForm() {
   const isLocked = lockoutSeconds !== null && lockoutSeconds > 0;
 
   return (
-    <AuthFrame aside="Both readers are ready when you are.">
+    <AuthFrame>
       <h1 className="font-display text-3xl sm:text-4xl">Sign in to ResuMatch AI</h1>
-      <p className="mt-3 text-muted-foreground">Your resumes, matches and rewrites are waiting inside.</p>
+      <p className="mt-3 text-muted-foreground">Enter your username and password.</p>
 
       <div className="mt-6 space-y-3 empty:hidden">
         {isLocked && (
@@ -119,7 +119,7 @@ function LoginForm() {
           value={username}
           disabled={isSubmitting || isLocked}
           onChange={(e) => setUsername(e.target.value)}
-          placeholder="e.g. candidate_jane"
+          placeholder="e.g. person_a"
         />
         <PasswordInput
           id="password"
