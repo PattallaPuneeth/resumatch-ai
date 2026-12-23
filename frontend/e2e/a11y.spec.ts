@@ -85,7 +85,12 @@ test.describe('authenticated pages a11y', () => {
     await page.waitForLoadState('networkidle');
     await checkA11y(page, 'Analyze Page (/analyze)');
 
-    // 3. Account
+    // 3. Improve resume
+    await page.goto('/improve');
+    await page.waitForLoadState('networkidle');
+    await checkA11y(page, 'Improve Page (/improve)');
+
+    // 4. Account
     await page.goto('/account');
     await page.waitForLoadState('networkidle');
     await checkA11y(page, 'Account Page (/account)');

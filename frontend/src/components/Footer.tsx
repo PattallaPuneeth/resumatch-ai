@@ -23,6 +23,7 @@ const COLUMNS = [
     links: [
       { href: '/dashboard', label: 'Your resumes' },
       { href: '/analyze', label: 'Check a resume' },
+      { href: '/improve', label: 'Improve a resume' },
       { href: '/account', label: 'Account settings' },
     ],
   },

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ResumeSummary } from '@/lib/apiClient';
 import Link from 'next/link';
-import { ArrowRight, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowRight, Wand2, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { buttonClass } from '@/components/ui/buttonClass';
 import { Modal } from '@/components/ui/Modal';
@@ -150,17 +150,28 @@ export function ResumeList({ onDeleteSuccess, className }: ResumeListProps) {
                 </p>
               </div>
               <StatusBadge status={resume.status} />
-              <div className="ml-auto flex items-center gap-1">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {resume.status === 'PARSED' && (
-                  <Link
-                    href={`/analyze?resumeId=${resume.id}`}
-                    data-testid={`analyze-resume-link-${resume.id}`}
-                    aria-label={`Analyze ${resume.originalFilename}`}
-                    className={buttonClass('secondary', 'sm')}
-                  >
-                    Analyze
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
+                  <>
+                    <Link
+                      href={`/analyze?resumeId=${resume.id}`}
+                      data-testid={`analyze-resume-link-${resume.id}`}
+                      aria-label={`Analyze ${resume.originalFilename}`}
+                      className={buttonClass('secondary', 'sm')}
+                    >
+                      Analyze
+                      <ArrowRight className="h-4 w-4 max-[379px]:hidden" aria-hidden="true" />
+                    </Link>
+                    <Link
+                      href={`/improve?resumeId=${resume.id}`}
+                      data-testid={`improve-resume-link-${resume.id}`}
+                      aria-label={`Improve Resume: ${resume.originalFilename}`}
+                      className={buttonClass('secondary', 'sm')}
+                    >
+                      Improve Resume
+                      <Wand2 className="h-4 w-4 max-[379px]:hidden" aria-hidden="true" />
+                    </Link>
+                  </>
                 )}
                 <button
                   type="button"

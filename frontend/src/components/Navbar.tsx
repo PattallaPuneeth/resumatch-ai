@@ -5,13 +5,14 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/lib/authContext';
-import { LayoutDashboard, User, LogOut, ScanText, BookOpen } from 'lucide-react';
+import { LayoutDashboard, User, LogOut, ScanText, Wand2, BookOpen } from 'lucide-react';
 import { LogoMark } from '@/components/ui/Logo';
 import { buttonClass } from '@/components/ui/buttonClass';
 
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { href: '/analyze', label: 'Analyze', Icon: ScanText },
+  { href: '/improve', label: 'Improve', Icon: Wand2 },
   { href: '/rules', label: 'Guidelines', Icon: BookOpen },
   { href: '/account', label: 'Account', Icon: User },
 ];
@@ -127,7 +128,7 @@ export function Navbar() {
           aria-label="Mobile Navigation"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom,0px)] md:hidden"
         >
-          <ul className="mx-auto grid h-16 max-w-md grid-cols-4">
+          <ul className="mx-auto grid h-16 max-w-md grid-cols-5">
             {NAV_LINKS.map(({ href, label, Icon }) => {
               const active = pathname === href;
               return (

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   apiClient,
@@ -11,7 +11,6 @@ import {
   AnalysisResult,
   MatchResult,
 } from '@/lib/apiClient';
-import { useAuth } from '@/lib/authContext';
 import { UsagePanel } from '@/components/UsagePanel';
 import { AiPrivacyChoice } from '@/components/AiPrivacyChoice';
 import { ReadingSheet } from '@/components/ui/ReadingSheet';
@@ -20,8 +19,8 @@ import { AnalyzeSelector, JDInputData, MatchHistoryItem } from '@/components/Ana
 import { ModeAResults } from '@/components/ModeAResults';
 import { ModeBResults } from '@/components/ModeBResults';
 import { JobSuggestionsList } from '@/components/JobSuggestionsList';
-import { BulletEditor } from '@/components/BulletEditor';
-import { ResumeExport } from '@/components/ResumeExport';
+import { RewriteWorkspace } from '@/components/RewriteWorkspace';
+import { RequireLogin } from '@/components/RequireLogin';
 import { MatchHistoryList } from '@/components/MatchHistoryList';
 import { Notice } from '@/components/ui/Notice';
 import AnalyzeLoading from './loading';
@@ -86,7 +85,6 @@ function AnalyzePageContent() {
   const queryClient = useQueryClient();
 
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
-  const [acceptedByResume, setAcceptedByResume] = useState<Record<string, Record<string, string>>>({});
   const [selectedMode, setSelectedMode] = useState<'A' | 'B'>('A');
 
   // Operation States
@@ -167,39 +165,6 @@ function AnalyzePageContent() {
     queryKey: ['usage'],
     queryFn: () => apiClient.usage.get(),
   });
-
-  // 3. Fetch active resume detail (to extract parsed experience bullets for BulletEditor)
-  const { data: resumeDetailData } = useQuery({
-    queryKey: ['resume-detail', selectedResumeId],
-    queryFn: () => (selectedResumeId ? apiClient.resumes.get(selectedResumeId) : null),
-    enabled: !!selectedResumeId,
-  });
-
-  const resumeBullets = React.useMemo(() => {
-    if (!resumeDetailData?.parsedResume) return [];
-    const exp = resumeDetailData.parsedResume.experience as any[];
-    if (Array.isArray(exp) && exp.length > 0) {
-      const extracted = exp.flatMap((item: any) =>
-        Array.isArray(item.bullets) ? item.bullets.filter((b: any) => typeof b === 'string' && b.trim().length > 0) : []
-      );
-      if (extracted.length > 0) return extracted;
-    }
-    if (resumeDetailData.parsedResume.rawText) {
-      return resumeDetailData.parsedResume.rawText
-        .split('\n')
-        .map((l: string) => l.trim().replace(/^[•\-\*]\s*/, ''))
-        .filter((l: string) => l.length >= 20 && l.length <= 400);
-    }
-    return [];
-  }, [resumeDetailData]);
-
-  // 4. Fetch jobs list for context selection
-  const { data: jobsListData } = useQuery({
-    queryKey: ['jobs-list'],
-    queryFn: () => apiClient.jobs.list({ limit: 50 }),
-  });
-
-  const jobsList = React.useMemo(() => jobsListData?.jobs || [], [jobsListData?.jobs]);
 
   // Switch resume resets active results for previous resume
   const handleSelectResume = (id: string) => {
@@ -422,14 +387,13 @@ function AnalyzePageContent() {
           ? [['result-fixes', 'Fixes']]
           : []),
         ['result-jobs', 'Jobs'],
-        ['bullet-editor', 'Rewrite'],
       ]
     : showA
       ? [
           ...(modeAResults.contentFindings?.length ? [['result-findings', 'Lines to fix']] : []),
           ...(modeAResults.suggestedRoles?.length ? [['result-roles', 'Roles']] : []),
           ['result-jobs', 'Jobs'],
-          ['bullet-editor', 'Rewrite'],
+          ...(bulletToEdit ? [['bullet-editor', 'Rewrite']] : []),
         ]
       : [];
 
@@ -513,7 +477,8 @@ function AnalyzePageContent() {
                 data={modeAResults}
                 onFixBullet={(bullet) => {
                   setBulletToEdit(bullet);
-                  document.getElementById('bullet-editor')?.scrollIntoView();
+                  // The tool appears with this click, so wait for it before going there
+                  requestAnimationFrame(() => document.getElementById('bullet-editor')?.scrollIntoView());
                 }}
               />
             )}
@@ -551,24 +516,10 @@ function AnalyzePageContent() {
           <UsagePanel layout="stack" />
         </aside>
 
-        {selectedResumeId && (
-          <div className="space-y-5 lg:col-start-1 lg:row-start-3">
-            <BulletEditor
-              resumeId={selectedResumeId}
-              bullets={resumeBullets}
-              jobs={jobsList}
-              analysesMeter={usageData?.meters?.analyses}
-              onUsageChange={refetchUsage}
-              initialBullet={bulletToEdit}
-              acceptedRewrites={acceptedByResume[selectedResumeId] ?? {}}
-              onAccept={(original, rewritten) =>
-                setAcceptedByResume((prev) => ({
-                  ...prev,
-                  [selectedResumeId]: { ...(prev[selectedResumeId] ?? {}), [original]: rewritten },
-                }))
-              }
-            />
-            <ResumeExport resumeId={selectedResumeId} acceptedRewrites={acceptedByResume[selectedResumeId] ?? {}} />
+        {/* Opened by "Fix with AI", here so the results stay on screen. Otherwise it lives on /improve */}
+        {selectedResumeId && showA && bulletToEdit && (
+          <div className="lg:col-start-1 lg:row-start-3">
+            <RewriteWorkspace key={selectedResumeId} resumeId={selectedResumeId} initialBullet={bulletToEdit} />
           </div>
         )}
       </div>
@@ -576,26 +527,10 @@ function AnalyzePageContent() {
   );
 }
 
-/** Sends logged-out visitors to log in. The page inside loads data at once, so it mounts only after that check. */
-function RequireLogin({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const resumeId = useSearchParams().get('resumeId');
-  const { isAuthenticated, isLoading } = useAuth();
-
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      const back = resumeId ? `/analyze?resumeId=${encodeURIComponent(resumeId)}` : '/analyze';
-      router.replace(`/login?next=${encodeURIComponent(back)}`);
-    }
-  }, [isLoading, isAuthenticated, resumeId, router]);
-
-  return isAuthenticated ? children : <AnalyzeLoading />;
-}
-
 export default function AnalyzePage() {
   return (
     <Suspense fallback={<AnalyzeLoading />}>
-      <RequireLogin>
+      <RequireLogin path="/analyze" fallback={<AnalyzeLoading />}>
         <AnalyzePageContent />
       </RequireLogin>
     </Suspense>
