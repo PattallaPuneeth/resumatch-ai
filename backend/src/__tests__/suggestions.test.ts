@@ -269,7 +269,7 @@ describe('Phase 7: Job Suggestions via Swappable JobSource', () => {
       // Mock Firecrawl API response with safe and unsafe URLs
       const mockApiResponse = {
         success: true,
-        data: [
+        data: { web: [
           {
             url: 'http://169.254.169.254/latest/meta-data',
             title: 'Cloud Metadata',
@@ -290,7 +290,7 @@ describe('Phase 7: Job Suggestions via Swappable JobSource', () => {
             title: 'Senior Software Engineer',
             markdown: 'We are seeking a senior software engineer with Python and Docker experience to build backend services.',
           },
-        ],
+        ] },
       };
 
       global.fetch = vi.fn().mockResolvedValue({
@@ -959,13 +959,13 @@ describe('Phase 7: Job Suggestions via Swappable JobSource', () => {
           ok: true,
           json: async () => ({
             success: true,
-            data: [
+            data: { web: [
               {
                 url: 'https://jobs.lever.co/acme/123',
                 title: 'Senior Backend Engineer',
                 description: 'We are seeking a senior backend engineer with node experience.',
               },
-            ],
+            ] },
           }),
         };
       }) as any;

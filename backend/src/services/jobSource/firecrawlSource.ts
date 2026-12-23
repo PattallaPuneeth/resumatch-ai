@@ -18,7 +18,7 @@ export interface FirecrawlSearchResultItem {
 
 export interface FirecrawlSearchApiResponse {
   success: boolean;
-  data?: FirecrawlSearchResultItem[];
+  data?: { web?: FirecrawlSearchResultItem[] }; // v2 groups results by source
   error?: string;
 }
 
@@ -31,7 +31,7 @@ export class FirecrawlJobSource implements JobSource {
   private readonly apiKey: string;
   private readonly endpoint: string;
 
-  constructor(apiKey: string, endpoint: string = 'https://api.firecrawl.dev/v1/search') {
+  constructor(apiKey: string, endpoint: string = 'https://api.firecrawl.dev/v2/search') {
     this.apiKey = apiKey.trim();
     this.endpoint = endpoint.trim();
   }
@@ -61,14 +61,14 @@ export class FirecrawlJobSource implements JobSource {
       timeoutMs
     );
 
-    if (!apiResponse.success || !Array.isArray(apiResponse.data)) {
+    if (!apiResponse.success || !Array.isArray(apiResponse.data?.web)) {
       throw new Error(`Firecrawl search failed: ${apiResponse.error || 'Unknown error'}`);
     }
 
     // 2. Validate, filter, and sanitize returned listings
     const validListings: RawJobListing[] = [];
 
-    for (const item of apiResponse.data) {
+    for (const item of apiResponse.data.web) {
       const rawUrl = item.url || item.metadata?.sourceURL;
       if (!rawUrl) continue;
 
