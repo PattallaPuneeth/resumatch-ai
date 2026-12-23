@@ -17,6 +17,7 @@ PLACEHOLDER_URL = "[WEB_URL]"
 PLACEHOLDER_ADDRESS = "[STREET_ADDRESS]"
 PLACEHOLDER_DOB = "[DATE_OF_BIRTH]"
 PLACEHOLDER_BIAS = "[BIAS_CUE]"
+PLACEHOLDER_PERSONAL = "[PERSONAL_DETAIL]"
 
 ALL_PLACEHOLDERS = {
     PLACEHOLDER_NAME,
@@ -26,6 +27,7 @@ ALL_PLACEHOLDERS = {
     PLACEHOLDER_ADDRESS,
     PLACEHOLDER_DOB,
     PLACEHOLDER_BIAS,
+    PLACEHOLDER_PERSONAL,
 }
 
 # Regex patterns for PII
@@ -53,7 +55,29 @@ RE_ADDRESS = re.compile(
     re.IGNORECASE,
 )
 RE_DOB = re.compile(
-    r"\b(?:DOB|Date of Birth|Birthdate)[\s:]+\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b",
+    r"\b(?:DOB|D\.O\.B\.?|Date of Birth|Birth\s?date)[\s:\-\u2013]+"
+    r"(?:\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}"
+    r"|\d{1,2}(?:st|nd|rd|th)?[\s\-.,]+[A-Za-z]{3,9}[\s\-.,]+\d{4}"
+    r"|[A-Za-z]{3,9}\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4})\b",
+    re.IGNORECASE,
+)
+# The "Personal Details" block common in Indian resumes, one "label: value" per line.
+# Nationality is left in on purpose: the work-permit check needs it.
+RE_PERSONAL_LINE = re.compile(
+    r"^[^\w\n]*(?:(?:father|mother|husband|wife|spouse|guardian)(?:['\u2019]?s)?\s+name|"
+    r"(?:(?:permanent|present|current|residential|home|postal|communication)\s+)?address|"
+    r"gender|sex|marital\s+status|religion|caste|blood\s+group|passport(?:\s+(?:no|number))?\.?|"
+    r"(?:aadhaar|aadhar|pan)(?:\s+(?:card|no|number))*\.?|voter\s+id|driving\s+licen[cs]e\s+(?:no|number)\.?)"
+    r"[ \t]*[:\-\u2013][ \t]*[^\n]+",
+    re.IGNORECASE | re.MULTILINE,
+)
+RE_PAN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+RE_AADHAAR = re.compile(r"\b[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}\b")
+# The parser guesses the name from the first lines; a job title must not be blanked everywhere.
+_NOT_A_NAME = re.compile(
+    r"\b(?:engineer|developer|analyst|manager|consultant|architect|designer|scientist|administrator|specialist|"
+    r"lead|senior|junior|intern|software|data|full|stack|resume|curriculum|vitae|summary|profile|objective|"
+    r"experience|skills|education|professional|career|contact)\b",
     re.IGNORECASE,
 )
 RE_BIAS_CUES = re.compile(
@@ -203,6 +227,11 @@ def redact_pii(
     for m in RE_BIAS_CUES.finditer(text):
         spans.append((m.start(), m.end(), PLACEHOLDER_BIAS))
 
+    # 8. Identity numbers and the "Personal Details" block
+    for pattern in (RE_PERSONAL_LINE, RE_PAN, RE_AADHAAR):
+        for m in pattern.finditer(text):
+            spans.append((m.start(), m.end(), PLACEHOLDER_PERSONAL))
+
     # Sort spans by start asc, length desc, resolve overlapping spans
     spans.sort(key=lambda s: (s[0], -(s[1] - s[0])))
     non_overlapping: list[tuple[int, int, str]] = []
@@ -262,6 +291,39 @@ def redact_pii(
         placeholders_used=placeholders_used,
         replacement_map=replacement_map,
     )
+
+
+def resume_for_ai(
+    text: str, candidate_name: str | None = None, share_personal_info: bool = False
+) -> RedactionResult:
+    """The resume text an AI provider may see, following the user's choice.
+
+    Off (the default): personal details become placeholders. On: the text goes as it is."""
+    if share_personal_info:
+        return RedactionResult(
+            original_text=text, redacted_text=text, offset_map=list(range(len(text)))
+        )
+    name = candidate_name if candidate_name and not _NOT_A_NAME.search(candidate_name) else None
+    return redact_pii(text, candidate_name=name)
+
+
+_NOTE_HIDDEN = (
+    "PRIVACY: The candidate chose not to share personal details, so they appear as placeholders "
+    "such as [CANDIDATE_NAME] or [PHONE_NUMBER]. Never guess what a placeholder stands for, never "
+    "report it as missing, and never write a placeholder in your answer unless you are copying a "
+    "line that contains it."
+)
+_NOTE_SHARED = (
+    "PRIVACY: The candidate allowed personal details to be included. Never let name, gender, age, "
+    "date of birth, marital status, religion, caste, family, photo or home address affect any "
+    "judgement. Never repeat contact details, identity numbers or other personal details in your "
+    "answer."
+)
+
+
+def privacy_note(share_personal_info: bool) -> str:
+    """The rule added to a system prompt, so the AI knows what it is looking at."""
+    return _NOTE_SHARED if share_personal_info else _NOTE_HIDDEN
 
 
 def generate_delimiter_tag() -> tuple[str, str]:

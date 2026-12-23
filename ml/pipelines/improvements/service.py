@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import re
 
 import numpy as np
 import psycopg
@@ -24,7 +25,12 @@ from ml.pipelines.improvements.prompt import IMPROVEMENTS_PROMPT_VERSION, build_
 from ml.pipelines.improvements.role_matcher import suggest_roles
 from ml.pipelines.llm.gateway import LLMGateway, LLMUnavailableError, llm_gateway
 from ml.pipelines.llm.grounding import GroundingVerificationError
-from ml.pipelines.llm.safety import RedactionResult, detect_prompt_injection, redact_pii
+from ml.pipelines.llm.safety import (
+    PLACEHOLDER_NAME,
+    RedactionResult,
+    detect_prompt_injection,
+    resume_for_ai,
+)
 from pgvector.psycopg import register_vector
 
 logger = logging.getLogger("resumatch-ml-improvements-service")
@@ -68,6 +74,18 @@ def fetch_resume_vector(resume_id: str, raw_text: str) -> np.ndarray:
         return (v / norm_val) if norm_val > 1e-8 else v
 
     return np.zeros(384, dtype=np.float32)
+
+
+def _finding_text_for_ai(text: str | None, name: str | None, share: bool) -> str | None:
+    """Findings quote resume lines, sometimes only part of the name, so the choice covers them."""
+    if not text or share:
+        return text
+    hidden = resume_for_ai(text, name).redacted_text
+    for part in (name or "").split():
+        if len(part) >= 3:
+            word = re.compile(rf"\b{re.escape(part)}\b", re.IGNORECASE)
+            hidden = word.sub(PLACEHOLDER_NAME, hidden)
+    return hidden
 
 
 class ResumeImprovementsService:
@@ -121,18 +139,27 @@ class ResumeImprovementsService:
             )
 
         # 5. PII Redaction
-        redaction = redact_pii(req.resumeRawText)
+        share = req.sharePersonalInfo
+        redaction = resume_for_ai(req.resumeRawText, req.candidateName, share)
+        findings_for_ai = [
+            cf.model_copy(update={
+                "message": _finding_text_for_ai(cf.message, req.candidateName, share),
+                "quote": _finding_text_for_ai(cf.quote, req.candidateName, share),
+            })
+            for cf in content_findings
+        ]
 
         # 6. Build LLM Prompts
         system_prompt, user_prompt, _, _ = build_improvements_prompt(
             redacted_raw_text=redaction.redacted_text,
-            content_findings=content_findings,
+            content_findings=findings_for_ai,
             suggested_roles=suggested_roles,
+            share_personal_info=share,
         )
 
         # 7. Execute LLM Gateway with Grounding Verification and Graceful Failover
         raw_digest = hashlib.sha256(req.resumeRawText.encode("utf-8")).hexdigest()
-        cache_key_inputs = f"improvements:{raw_digest}"
+        cache_key_inputs = f"improvements:share={share}:{raw_digest}"
 
         try:
             gw_result = await self.gateway.execute_improvements(

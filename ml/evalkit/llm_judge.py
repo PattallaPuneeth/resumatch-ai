@@ -83,9 +83,12 @@ def redact_personal(t: str, name: str | None = None) -> str:
 
     Used for the two-reader prompt. Bias cues such as "visa status" or "US citizen" are kept on purpose:
     the eligibility check needs them."""
-    from ml.pipelines.llm.safety import RE_DOB
+    from ml.pipelines.llm.safety import RE_AADHAAR, RE_DOB, RE_PAN, RE_PERSONAL_LINE
 
-    out = redact(t)
+    # before phone numbers: an Aadhaar number would otherwise be half matched
+    out = RE_DOB.sub("[date of birth]", RE_PERSONAL_LINE.sub("[personal detail]", t))
+    out = RE_AADHAAR.sub("[id number]", RE_PAN.sub("[id number]", out))
+    out = redact(out)
     out = RE_DOB.sub("[date of birth]", _STREET.sub("[address]", out))
     n = " ".join((name or "").split())
     # the parser guesses the name from the first lines; a job title or heading must not be blanked everywhere
@@ -164,9 +167,12 @@ def load_env() -> dict[str, str]:
     return env
 
 
-def user_prompt(jd: str, resume: str, name: str | None = None) -> str:
-    """Prompt text. The resume loses personal data first, then is shortened by section priority (see fit_resume)."""
-    return f"JOB DESCRIPTION:\n{redact(jd)[:6000]}\n\nRESUME:\n{fit_resume(redact_personal(resume, name))}"
+def user_prompt(jd: str, resume: str, name: str | None = None, share_personal: bool = False) -> str:
+    """Prompt text. The resume loses personal data first, then is shortened by section priority (see fit_resume).
+
+    share_personal=True only when the user allowed it: the resume then keeps its personal details."""
+    text = resume if share_personal else redact_personal(resume, name)
+    return f"JOB DESCRIPTION:\n{redact(jd)[:6000]}\n\nRESUME:\n{fit_resume(text)}"
 
 
 def log(provider: str, model: str, chars: int, status: str) -> None:

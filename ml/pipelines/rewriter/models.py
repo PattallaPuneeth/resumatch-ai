@@ -30,6 +30,9 @@ class BulletRewriteRequest(BaseModel):
     resume_raw_text: str
     target_skill: str | None = None
     job_text: str | None = None
+    candidate_name: str | None = None
+    # The user's own choice; False removes personal details before any AI call
+    share_personal_info: bool = False
 
 
 class EvidenceSpan(BaseModel):

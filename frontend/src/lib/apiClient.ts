@@ -76,6 +76,8 @@ export interface UserSummary {
   email?: string | null;
   role?: string;
   createdAt?: string;
+  /** May outside AI services see the personal details in this user's resume? */
+  sharePersonalInfoWithAi?: boolean;
 }
 
 export interface AuthSuccessResponse {
@@ -825,6 +827,12 @@ export const apiClient = {
 
     getMe: () =>
       apiClientRequest<{ user: UserSummary }>('/v1/auth/me'),
+
+    setAiPrivacy: (sharePersonalInfoWithAi: boolean) =>
+      apiClientRequest<{ sharePersonalInfoWithAi: boolean }>('/v1/account/ai-privacy', {
+        method: 'PUT',
+        body: JSON.stringify({ sharePersonalInfoWithAi }),
+      }),
 
     deleteAccount: (data: { password: string }) =>
       apiClientRequest<{ message: string }>('/v1/account', {

@@ -61,6 +61,7 @@ from ml.pipelines.llm.repository import (
 from ml.pipelines.llm.safety import (
     detect_prompt_injection,
     redact_pii,
+    resume_for_ai,
 )
 from ml.pipelines.matching.lexical import search_lexical
 from ml.pipelines.matching.repository import (
@@ -185,6 +186,25 @@ def get_user_id_for_resume(resume_id: str) -> str | None:
                 return str(row[0]) if row and row[0] else None
     except Exception:
         return None
+
+
+def shares_personal_info(resume_id: str) -> bool:
+    """Did the owner of this resume allow AI providers to see personal details?
+
+    Read when the job runs, so turning it off also covers jobs still waiting. Any doubt means no."""
+    try:
+        with psycopg.connect(settings.database_url) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    'SELECT u."aiSharePersonalInfo" FROM resumes r '
+                    'JOIN users u ON u.id = r."userId" WHERE r.id = %s;',
+                    (resume_id,),
+                )
+                row = cur.fetchone()
+                return bool(row) and row[0] is True
+    except Exception:
+        logger.warning("AI privacy choice unreadable for resume %s; hiding details", resume_id)
+        return False
 
 
 def get_user_id_for_job(job_id: str) -> str | None:
@@ -614,7 +634,7 @@ def _within_budget(llm: Callable[[str, str], str], end: float) -> Callable[[str,
 
 
 def _run_two_mode(
-    resume_text: str, jd_text: str, candidate_name: str | None = None
+    resume_text: str, jd_text: str, candidate_name: str | None = None, share_personal: bool = False
 ) -> dict[str, Any] | None:
     """Strict and non-strict bands plus the explanation (AI-facts pipeline).
 
@@ -647,12 +667,12 @@ def _run_two_mode(
             ]
             res = analyze_two_mode(
                 resume_text, jd_text, llm=_within_budget(llm, end), readers=readers,
-                candidate_name=candidate_name,
+                candidate_name=candidate_name, share_personal=share_personal,
             )
         else:
             res = analyze_two_mode(
                 resume_text, jd_text, llm=_within_budget(llm, end), runs=1,
-                candidate_name=candidate_name,
+                candidate_name=candidate_name, share_personal=share_personal,
             )
     except Exception:
         logger.exception("Two-mode assessment failed; continuing without it")
@@ -764,6 +784,7 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
             "limitations": ["Internal extraction error was recorded by the worker."],
         }
 
+    share_personal = await asyncio.to_thread(shares_personal_info, resume_id)
     try:  # never let the extra reading hold up or fail the match
         two_mode = await asyncio.wait_for(
             asyncio.get_running_loop().run_in_executor(
@@ -772,6 +793,7 @@ async def _process_match_scoring(job: Job, token: str | None = None) -> dict[str
                 resume_raw_text,
                 two_mode_jd,
                 ctx.get("candidate_name"),
+                share_personal,
             ),
             timeout=TWO_MODE_TIMEOUT_S,
         )
@@ -1000,7 +1022,8 @@ async def _process_analysis(job: Job, token: str | None = None) -> dict[str, Any
 
         # 1. PII Redaction & Prompt-Injection Detection
         candidate_name = ctx.get("candidate_name")
-        resume_redaction = redact_pii(raw_text, candidate_name=candidate_name)
+        share_personal = await asyncio.to_thread(shares_personal_info, resume_id)
+        resume_redaction = resume_for_ai(raw_text, candidate_name, share_personal)
         jd_redaction = redact_pii(job_desc)
 
         injection_suspected = detect_prompt_injection(raw_text) or detect_prompt_injection(job_desc)
@@ -1065,6 +1088,7 @@ async def _process_analysis(job: Job, token: str | None = None) -> dict[str, Any
                 exec_res = await llm_gateway.execute(
                     redaction=resume_redaction,
                     redacted_jd=jd_redaction.redacted_text,
+                    share_personal_info=share_personal,
                 )
                 structured_result = StructuredAnalysisResult(
                     summary=exec_res.llm_response.summary,

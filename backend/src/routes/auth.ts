@@ -62,6 +62,10 @@ const DeleteAccountBodySchema = z.object({
   password: z.string().min(1, 'Password confirmation is required'),
 });
 
+const AiPrivacyBodySchema = z.object({
+  sharePersonalInfoWithAi: z.boolean(),
+});
+
 // Small body size limit (16 KB) for all auth routes
 const SMALL_BODY_LIMIT = 16384;
 
@@ -252,6 +256,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
           id: user.id,
           username: username.trim(),
           createdAt: user.createdAt,
+          sharePersonalInfoWithAi: false,
         },
         tokens: {
           accessToken,
@@ -402,6 +407,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         user: {
           id: credential.userId,
           username: credential.username,
+          sharePersonalInfoWithAi: credential.user.aiSharePersonalInfo === true,
         },
         tokens: {
           accessToken,
@@ -683,8 +689,57 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
           email: user.email || null,
           role: user.role,
           createdAt: user.createdAt,
+          sharePersonalInfoWithAi: user.aiSharePersonalInfo === true,
         },
       });
+    }
+  );
+
+  // ---------------------------------------------------------------------------
+  // PUT /v1/account/ai-privacy (may AI providers see the user's personal details?)
+  // ---------------------------------------------------------------------------
+  app.put(
+    '/v1/account/ai-privacy',
+    {
+      schema: {
+        tags: ['Auth'],
+        summary: 'Choose whether AI providers may see the personal details in your resume',
+        body: asOpenApiSchema(AiPrivacyBodySchema),
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+      },
+      bodyLimit: SMALL_BODY_LIMIT,
+      preHandler: app.authenticate,
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const parseResult = AiPrivacyBodySchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return sendProblemJson(
+          reply,
+          400,
+          'Bad Request',
+          'sharePersonalInfoWithAi must be true or false.',
+          request.url
+        );
+      }
+
+      const userId = request.user.sub;
+      const share = parseResult.data.sharePersonalInfoWithAi;
+      const { count } = await prisma.user.updateMany({
+        where: { id: userId },
+        data: { aiSharePersonalInfo: share, aiShareUpdatedAt: new Date() },
+      });
+      if (count === 0) {
+        return sendProblemJson(reply, 404, 'Not Found', 'User not found.', request.url);
+      }
+
+      await logAuthAudit({
+        event: 'AI_PERSONAL_INFO_CHOICE',
+        userId,
+        details: { share },
+        request,
+      });
+
+      return reply.status(200).send({ sharePersonalInfoWithAi: share });
     }
   );
 

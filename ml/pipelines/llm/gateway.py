@@ -41,6 +41,7 @@ from ml.pipelines.llm.models import (
 from ml.pipelines.llm.safety import (
     RedactionResult,
     generate_delimiter_tag,
+    privacy_note,
 )
 from ml.utils.telemetry import record_llm_usage
 from pydantic import ValidationError
@@ -132,8 +133,10 @@ class LLMGateway:
         configured = self.settings.get_configured_tiers()
         return [t for t in configured if self._is_tier_available(t, now)]
 
-    def _compute_cache_key(self, redacted_resume: str, redacted_jd: str) -> str:
-        raw_key = f"{PROMPT_VERSION}:{redacted_resume}:{redacted_jd}"
+    def _compute_cache_key(
+        self, redacted_resume: str, redacted_jd: str, share_personal_info: bool = False
+    ) -> str:
+        raw_key = f"{PROMPT_VERSION}:{share_personal_info}:{redacted_resume}:{redacted_jd}"
         digest = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
         return f"llm:analysis:cache:{digest}"
 
@@ -207,6 +210,7 @@ class LLMGateway:
         self,
         redacted_resume: str,
         redacted_jd: str,
+        share_personal_info: bool = False,
     ) -> tuple[str, str]:
         d_start, d_end = generate_delimiter_tag()
 
@@ -234,7 +238,8 @@ class LLMGateway:
             "CRITICAL RULES:\n"
             "1. evidence_quote MUST be an exact verbatim substring from resume text.\n"
             "2. Never invent, calculate, change, or output any numerical scores.\n"
-            "3. Never claim any credential, tool, or employer not in resume data."
+            "3. Never claim any credential, tool, or employer not in resume data.\n"
+            f"{privacy_note(share_personal_info)}"
         )
 
         user_prompt = (
@@ -294,6 +299,7 @@ class LLMGateway:
         redaction: RedactionResult,
         redacted_jd: str,
         http_client: httpx.AsyncClient | None = None,
+        share_personal_info: bool = False,
     ) -> GatewayExecutionResult:
         """
         Executes analysis across available LLM tiers with automatic failover,
@@ -303,7 +309,9 @@ class LLMGateway:
         if not configured_tiers:
             raise LLMUnavailableError("No LLM provider keys configured")
 
-        cache_key = self._compute_cache_key(redaction.redacted_text, redacted_jd)
+        cache_key = self._compute_cache_key(
+            redaction.redacted_text, redacted_jd, share_personal_info
+        )
         cached_response = await self._check_cache(cache_key)
         if cached_response is not None:
             # Re-verify grounding on cached response against current redaction
@@ -326,7 +334,9 @@ class LLMGateway:
 
         start_monotonic = time.monotonic()
         deadline = start_monotonic + self.settings.overall_deadline_s
-        system_prompt, user_prompt = self._build_prompts(redaction.redacted_text, redacted_jd)
+        system_prompt, user_prompt = self._build_prompts(
+            redaction.redacted_text, redacted_jd, share_personal_info
+        )
 
         client = http_client or httpx.AsyncClient()
         should_close_client = http_client is None

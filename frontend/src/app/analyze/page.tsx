@@ -12,6 +12,7 @@ import {
   MatchResult,
 } from '@/lib/apiClient';
 import { UsagePanel } from '@/components/UsagePanel';
+import { AiPrivacyChoice } from '@/components/AiPrivacyChoice';
 import { AnalyzeSelector, JDInputData, MatchHistoryItem } from '@/components/AnalyzeSelector';
 import { ModeAResults } from '@/components/ModeAResults';
 import { ModeBResults } from '@/components/ModeBResults';
@@ -453,6 +454,7 @@ function AnalyzePageContent() {
             historyMatches={selectedResumeId ? resumeMatchHistory[selectedResumeId] || [] : []}
             onSelectHistoryMatch={handleSelectHistoryMatch}
             usageData={usageData}
+            privacyChoice={<AiPrivacyChoice />}
           />
 
           {isSubmitting && (

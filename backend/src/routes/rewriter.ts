@@ -5,6 +5,7 @@ import { env, scaledRateLimit } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { withMeter } from '../services/meterGuard.js';
 import { usageService } from '../services/usageService.js';
+import { sharesPersonalInfoWithAi } from '../services/aiPrivacy.js';
 
 export const bulletRewriteBodySchema = z.object({
   resumeId: z.guid('Invalid resume UUID'),
@@ -130,6 +131,7 @@ export const rewriterRoutes: FastifyPluginAsync = async (app) => {
       // 5. Invoke Python ML Rewriter service guarded by usage metering
       await withMeter(request, reply, 'analyses', async () => {
         try {
+          const sharePersonalInfo = await sharesPersonalInfoWithAi(userId);
           const mlUrl = `${env.ML_SERVICE_URL}/v1/rewriter/bullet`;
           const mlRes = await fetch(mlUrl, {
             signal: AbortSignal.timeout(env.ML_REQUEST_TIMEOUT_MS),
@@ -144,6 +146,8 @@ export const rewriterRoutes: FastifyPluginAsync = async (app) => {
               resumeRawText: parsedResume.rawText,
               targetSkill: targetSkill || null,
               jobText,
+              candidateName: parsedResume.candidateName || null,
+              sharePersonalInfo,
             }),
           });
 

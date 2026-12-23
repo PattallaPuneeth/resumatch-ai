@@ -4,6 +4,7 @@ import { env, scaledRateLimit } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { withMeter } from '../services/meterGuard.js';
 import { usageService } from '../services/usageService.js';
+import { sharesPersonalInfoWithAi } from '../services/aiPrivacy.js';
 
 export const improvementsParamsSchema = z.object({
   resumeId: z.guid('Invalid resume UUID'),
@@ -89,6 +90,7 @@ export const improvementsRoutes: FastifyPluginAsync = async (app) => {
       // 4. Invoke Python ML improvements service guarded by usage metering
       await withMeter(request, reply, 'analyses', async () => {
         try {
+          const sharePersonalInfo = await sharesPersonalInfoWithAi(userId);
           const mlUrl = `${env.ML_SERVICE_URL}/v1/resumes/${resumeId}/improvements`;
           const mlRes = await fetch(mlUrl, {
             signal: AbortSignal.timeout(env.ML_REQUEST_TIMEOUT_MS),
@@ -101,6 +103,8 @@ export const improvementsRoutes: FastifyPluginAsync = async (app) => {
               resumeId,
               resumeRawText: parsedResume.rawText,
               candidateSkills: parsedResume.skills || null,
+              candidateName: parsedResume.candidateName || null,
+              sharePersonalInfo,
             }),
           });
 

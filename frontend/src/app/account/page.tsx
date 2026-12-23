@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/authContext';
 import { apiClient, ApiProblemError } from '@/lib/apiClient';
+import { AiPrivacyChoice } from '@/components/AiPrivacyChoice';
 import { UsagePanel } from '@/components/UsagePanel';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -99,6 +100,13 @@ export default function AccountPage() {
         </dl>
       </section>
 
+      <section aria-labelledby="ai-privacy-heading" className="panel panel-pad">
+        <h2 id="ai-privacy-heading" className="panel-title">
+          Your personal details and AI
+        </h2>
+        <AiPrivacyChoice className="mt-4 max-w-2xl" />
+      </section>
+
       <div id="usage-summary" className="scroll-mt-24">
         <UsagePanel />
       </div>
@@ -112,7 +120,7 @@ export default function AccountPage() {
             Delete your account
           </h2>
           <p className="mt-1 max-w-xl text-muted-foreground">
-            Removes your account, credentials, uploaded resumes, stored files and audit records. This is permanent.
+            Removes your account, uploaded resumes, stored files and results. This is permanent. Only a security log of sign-ins and account changes stays.
           </p>
         </div>
         <Button

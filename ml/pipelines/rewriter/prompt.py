@@ -4,9 +4,9 @@ Prompt templates and versioning for Fact-Grounded STAR Bullet Rewriter (Phase 4B
 
 from __future__ import annotations
 
-from ml.pipelines.llm.safety import generate_delimiter_tag
+from ml.pipelines.llm.safety import generate_delimiter_tag, privacy_note
 
-PROMPT_VERSION = "2026-10-25-v2"
+PROMPT_VERSION = "2026-12-23-v3"
 
 SYSTEM_PROMPT = """You are an elite, truth-grounded resume bullet restructuring assistant
 for ResuMatch AI.
@@ -45,6 +45,7 @@ def build_rewriter_prompts(
     redacted_context: str | None = None,
     redacted_job: str | None = None,
     target_skill: str | None = None,
+    share_personal_info: bool = False,
 ) -> tuple[str, str]:
     """
     Builds system and user prompts with cryptographic untrusted-data delimiter framing.
@@ -97,4 +98,4 @@ def build_rewriter_prompts(
         "}",
     ])
 
-    return SYSTEM_PROMPT, "\n".join(user_prompt_lines)
+    return f"{SYSTEM_PROMPT}\n{privacy_note(share_personal_info)}", "\n".join(user_prompt_lines)

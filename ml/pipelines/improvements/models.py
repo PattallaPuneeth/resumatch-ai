@@ -49,6 +49,9 @@ class ImprovementsRequest(BaseModel):
     resumeId: str
     resumeRawText: str
     candidateSkills: Any | None = None
+    candidateName: str | None = None
+    # The user's own choice; False removes personal details before any AI call
+    sharePersonalInfo: bool = False
 
 
 class ImprovementsResponse(BaseModel):

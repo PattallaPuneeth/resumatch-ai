@@ -175,6 +175,17 @@ function SignupForm() {
         >
           Create account
         </Button>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          By creating an account you agree to our{' '}
+          <Link href="/terms" className="text-link focus-ring">
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link href="/privacy" className="text-link focus-ring">
+            Privacy page
+          </Link>
+          . Your personal details are hidden from AI unless you turn that on in Account settings.
+        </p>
       </form>
 
       <p className="mt-6 text-muted-foreground">

@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger("resumatch-llm-config")
 
-PROMPT_VERSION = "1.0.0"
+PROMPT_VERSION = "1.1.0"
 
 # Default Model Identifiers
 # Confirmed working as of Phase 4A verification pass (smoke test 2026-10-25).

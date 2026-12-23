@@ -244,6 +244,45 @@
         }
       }
     },
+    "/v1/account/ai-privacy": {
+      "put": {
+        "summary": "Choose whether AI providers may see the personal details in your resume",
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sharePersonalInfoWithAi": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "sharePersonalInfoWithAi"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/v1/auth/recover": {
       "post": {
         "summary": "Recover account using a one-time recovery code and set a new password",

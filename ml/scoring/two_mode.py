@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any, TypeGuard
 
+from ml.pipelines.llm.safety import privacy_note
 from ml.scoring.improve_plan import build_plan
 
 NO, PO, GO = "No Fit", "Potential Fit", "Good Fit"
@@ -542,6 +543,7 @@ def analyze_two_mode(
     resume: str, jd: str, *, llm: Callable[[str, str], str], as_of: date | None = None, runs: int = 1,
     candidate_name: str | None = None,
     readers: Sequence[Callable[[str, str], str]] | None = None,
+    share_personal: bool = False,
 ) -> dict[str, Any]:
     """Run the two-mode pipeline. `llm(system, user)` returns raw text; use pinned_llm() for steady results.
 
@@ -549,17 +551,20 @@ def analyze_two_mode(
     readers=[ask1, ask2, ...] asks each reader once, at the same time, and takes the median band over the readers
     that answered (a vote of different AIs; on 320 labelled pairs, 4 readers beat 3 runs of one AI by 3 strict and
     8 lenient). `llm` still writes the explanation. A reader that fails is skipped; with none left it is "unavailable".
+    share_personal=True only when the user allowed it: the AI then sees the resume with personal details, and both
+    prompts gain a rule not to use or repeat them. When False the prompts are exactly the measured ones.
     Returns both bands, the checked requirements, an eligibility note and an explanation.
     Never raises on AI failure: it returns source="unavailable" with no bands.
     """
     from ml.evalkit.llm_judge import parse, redact_personal, user_prompt
 
-    clean_resume = redact_personal(resume, candidate_name)
+    clean_resume = resume if share_personal else redact_personal(resume, candidate_name)
+    privacy = f"\n\n{privacy_note(True)}" if share_personal else ""
 
     def one_try(ask: Callable[[str, str], str]) -> tuple[dict[str, Any], dict[str, Any]] | None:
         for _attempt in (1, 2):  # one retry when the JSON is broken or has the wrong shape
             try:
-                parsed = parse(ask(PROMPT_V5, user_prompt(jd, resume, candidate_name)))
+                parsed = parse(ask(PROMPT_V5 + privacy, user_prompt(jd, resume, candidate_name, share_personal)))
                 if not isinstance(parsed, dict):
                     raise ValueError("facts are not a JSON object")
                 return parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)
@@ -618,7 +623,7 @@ def analyze_two_mode(
     try:
         payload = {"strict": strict, "non_strict": non_strict, "reasons": first["why"], "requirements": reqs,
                    "years": res["years"], "eligibility": res["eligibility_note"]}
-        exp = parse(llm(EXPLAIN_SYSTEM_TWO, json.dumps(payload, ensure_ascii=False)))
+        exp = parse(llm(EXPLAIN_SYSTEM_TWO + privacy, json.dumps(payload, ensure_ascii=False)))
         if not isinstance(exp, dict) or not exp.get("summary"):
             raise ValueError("explanation missing summary")
         ok_quotes = {q["quote"] for q in reqs if q.get("quote_verified") and q.get("quote")

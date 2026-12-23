@@ -18,6 +18,7 @@ from ml.pipelines.llm.safety import (
     RedactionResult,
     detect_prompt_injection,
     redact_pii,
+    resume_for_ai,
 )
 from ml.pipelines.rewriter.models import (
     BulletRewriteRequest,
@@ -90,8 +91,10 @@ class BulletRewriterService:
             )
 
         # 3. PII Redaction
-        bullet_redaction = redact_pii(original_bullet)
-        context_redaction = redact_pii(raw_text)
+        share = request.share_personal_info
+        bullet_redaction = resume_for_ai(original_bullet, request.candidate_name, share)
+        context_redaction = resume_for_ai(raw_text, request.candidate_name, share)
+        # a job post can hold someone else's contact details, so it is always cleaned
         job_redaction = redact_pii(request.job_text) if request.job_text else None
 
         # 4. Build Prompts
@@ -100,10 +103,12 @@ class BulletRewriterService:
             redacted_context=context_redaction.redacted_text,
             redacted_job=job_redaction.redacted_text if job_redaction else None,
             target_skill=request.target_skill,
+            share_personal_info=share,
         )
 
         # 5. Invoke LLM Gateway
         cache_key_inputs = (
+            f"share={share}:"
             f"{bullet_redaction.redacted_text}:"
             f"{request.target_skill or ''}:"
             f"{job_redaction.redacted_text if job_redaction else ''}"

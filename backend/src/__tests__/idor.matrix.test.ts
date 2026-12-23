@@ -158,6 +158,7 @@ export const ROUTE_SECURITY_MATRIX: RouteMatrixEntry[] = [
   { method: 'GET', url: '/v1/auth/sessions', isPublic: false },
   { method: 'POST', url: '/v1/auth/recovery-codes/regenerate', isPublic: false },
   { method: 'DELETE', url: '/v1/account', isPublic: false },
+  { method: 'PUT', url: '/v1/account/ai-privacy', isPublic: false },
 
   // Resumes
   { method: 'POST', url: '/v1/resumes/upload-url', isPublic: false },

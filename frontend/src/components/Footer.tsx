@@ -12,6 +12,13 @@ const COLUMNS = [
     ],
   },
   {
+    title: 'Legal',
+    links: [
+      { href: '/privacy', label: 'Privacy' },
+      { href: '/terms', label: 'Terms of use' },
+    ],
+  },
+  {
     title: 'Use it',
     links: [
       { href: '/dashboard', label: 'Your resumes' },
@@ -34,7 +41,7 @@ export function Footer() {
             Check your resume against a job before you apply. Made for job seekers in India.
           </p>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-6">
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-6 sm:grid-cols-3">
           {COLUMNS.map((col) => (
             <div key={col.title}>
               <h2 className="font-bold">{col.title}</h2>

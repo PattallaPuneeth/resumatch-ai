@@ -11,6 +11,7 @@ interface AuthContextValue {
   register: (data: { username: string; password: string }) => Promise<{ recoveryCodes?: string[] }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  setSharePersonalInfoWithAi: (share: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -63,6 +64,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const setSharePersonalInfoWithAi = async (share: boolean) => {
+    const saved = await apiClient.auth.setAiPrivacy(share);
+    setUser((u) => (u ? { ...u, sharePersonalInfoWithAi: saved.sharePersonalInfoWithAi } : u));
+  };
+
   const value: AuthContextValue = {
     user,
     isLoading,
@@ -71,6 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     register,
     logout,
     refreshUser,
+    setSharePersonalInfoWithAi,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -12,6 +12,8 @@ import SignupPage from '../../app/signup/page';
 import DashboardPage from '../../app/dashboard/page';
 import AccountPage from '../../app/account/page';
 import RulesPage from '../../app/rules/page';
+import PrivacyPage from '../../app/privacy/page';
+import TermsPage from '../../app/terms/page';
 import { BulletEditor } from '../BulletEditor';
 import { MatchHistoryList } from '../MatchHistoryList';
 import { ModeAResults } from '../ModeAResults';
@@ -113,6 +115,14 @@ describe('Automated Axe Accessibility Suite (Part 3.1 - All Main Screens)', () =
     const { container } = renderWithClient(<RulesPage />);
     const violations = await runAxe(container);
     expect(violations).toEqual([]);
+  });
+
+  it('passes axe audit on Privacy and Terms pages', async () => {
+    for (const page of [<PrivacyPage key="p" />, <TermsPage key="t" />]) {
+      const { container, unmount } = renderWithClient(page);
+      expect(await runAxe(container)).toEqual([]);
+      unmount();
+    }
   });
 
   it('passes axe audit on Login screen', async () => {

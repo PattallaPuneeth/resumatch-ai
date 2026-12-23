@@ -10,15 +10,16 @@ from __future__ import annotations
 import json
 
 from ml.pipelines.improvements.models import ContentFinding, SuggestedRole
-from ml.pipelines.llm.safety import generate_delimiter_tag
+from ml.pipelines.llm.safety import generate_delimiter_tag, privacy_note
 
-IMPROVEMENTS_PROMPT_VERSION = "2026-11-13-v2"
+IMPROVEMENTS_PROMPT_VERSION = "2026-12-23-v3"
 
 
 def build_improvements_prompt(
     redacted_raw_text: str,
     content_findings: list[ContentFinding],
     suggested_roles: list[SuggestedRole],
+    share_personal_info: bool = False,
 ) -> tuple[str, str, str, str]:
     """
     Builds system prompt and user prompt for improvements synthesis.
@@ -52,7 +53,8 @@ def build_improvements_prompt(
         '  "evidenceQuotes": ["Exact verbatim quote from resume data supporting findings"]\n'
         "}\n"
         "Do not include any other markdown formatting or conversational text outside the "
-        "JSON object."
+        "JSON object.\n"
+        f"{privacy_note(share_personal_info)}"
     )
 
     data_payload = {

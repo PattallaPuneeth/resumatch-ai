@@ -40,6 +40,8 @@ interface AnalyzeSelectorProps {
   historyMatches: MatchHistoryItem[];
   onSelectHistoryMatch?: (item: MatchHistoryItem) => void;
   usageData?: UserUsageResponse | null;
+  /** The "send my personal details to AI" choice, shown once a resume is picked */
+  privacyChoice?: React.ReactNode;
   className?: string;
 }
 
@@ -55,6 +57,7 @@ export function AnalyzeSelector({
   historyMatches,
   onSelectHistoryMatch,
   usageData,
+  privacyChoice,
   className = '',
 }: AnalyzeSelectorProps) {
   // JD Form State
@@ -216,6 +219,8 @@ export function AnalyzeSelector({
           </div>
         </div>
       )}
+
+      {ready && privacyChoice && <div className="mt-6 rounded-lg bg-secondary p-4">{privacyChoice}</div>}
 
       {ready && selectedMode === 'A' && (
         <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
