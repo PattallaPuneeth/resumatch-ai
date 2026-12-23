@@ -105,6 +105,10 @@ make health                   # or scripts/health.sh / scripts/health.ps1
 Prints every container's health. To enable LLM features, put your own provider keys in `.env`
 (see `.env.example`).
 
+## Deploying
+
+[docs/DEPLOY_ORACLE.md](docs/DEPLOY_ORACLE.md) covers a single free server with HTTPS, backups and rollback.
+
 ## Running tests
 
 | Suite | Command |

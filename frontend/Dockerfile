@@ -6,6 +6,9 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
+# Next.js writes the Content-Security-Policy into the build, so the public file-storage address must be known here
+ARG S3_PUBLIC_ENDPOINT=
+ENV S3_PUBLIC_ENDPOINT=$S3_PUBLIC_ENDPOINT
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-alpine AS runner

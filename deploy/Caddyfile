@@ -1,0 +1,20 @@
+# Caddy gets and renews the HTTPS certificates by itself.
+# No access log on purpose: it would store visitor IP addresses and signed file links.
+
+{$SITE_DOMAIN} {
+	reverse_proxy frontend:3000
+}
+
+# Resume files. Every link is signed and short-lived; only the resume bucket is reachable.
+{$FILES_DOMAIN} {
+	@bucket path /{$BUCKET}/*
+	handle @bucket {
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy minio:9000
+	}
+	handle {
+		respond 404
+	}
+}

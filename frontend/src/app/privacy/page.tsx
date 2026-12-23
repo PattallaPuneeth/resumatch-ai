@@ -28,8 +28,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          We use AI services run by other companies to read your resume and explain the result. They get the resume text
-          and the job post. You decide if they also get your personal details.
+          We use an AI service run by another company, Groq, to read your resume and explain the result. It gets the
+          resume text and the job post. You decide if it also gets your personal details.
         </p>
         <p>
           <strong>Off (how every account starts).</strong> Before the text leaves us, we replace your name, phone number,
@@ -50,8 +50,8 @@ const SECTIONS: LegalSection[] = [
           It applies to every check that runs after that. It cannot take back text that was already sent.
         </p>
         <p>
-          The AI companies have their own rules on how long they keep text and whether they use it to improve their
-          services. Their computers may be outside India. We do not train AI on your files ourselves.
+          Groq says it does not normally keep the text we send, but it may keep some for up to 30 days to fix problems
+          and stop misuse. Its computers may be outside India. We do not train AI on your files ourselves.
         </p>
       </>
     ),

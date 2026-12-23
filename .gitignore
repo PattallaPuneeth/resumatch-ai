@@ -18,6 +18,9 @@ pnpm-debug.log*
 # Keep .env.example
 !.env.example
 
+# Which version each server runs (scripts/prod)
+.deploy-state/
+
 # Local review pages and hand-off bundles hold real resume text: never commit them
 review_tool*.html
 *handoff_pack*/

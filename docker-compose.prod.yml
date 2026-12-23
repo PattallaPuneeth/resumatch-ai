@@ -1,0 +1,179 @@
+# Production overlay for one public server (see docs/DEPLOY_ORACLE.md). Do not run it by hand:
+# scripts/prod/deploy.sh passes the env file, project name and image tag.
+#
+# What it changes compared with docker-compose.yml:
+# - only Caddy is public (ports 80 and 443, automatic HTTPS); every other port is closed
+# - real domains instead of localhost, secure cookies, no development passwords
+# - scans run in their own worker, so they do not hold up text resumes
+# - AI calls go to Groq only. Gemini's free plan may use submitted text and says not to send personal
+#   information, so its keys are blanked here even if they are in the env file
+# - container logs are capped, so they cannot fill the disk
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-groq-only: &groq_only
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GEMINI_API_KEY: ""
+  OPENROUTER_API_KEY: ""
+  GEMINI_API_KEY1: ""
+  GEMINI_API_KEY2: ""
+  GEMINI_API_KEY3: ""
+  GEMINI_API_KEY4: ""
+  GEMINI_API_KEY5: ""
+  GEMINI_API_KEY6: ""
+  GEMINI_API_KEY7: ""
+  GEMINI_API_KEY8: ""
+  GEMINI_API_KEY9: ""
+  GEMINI_API_KEY10: ""
+  GEMINI_API_KEY11: ""
+  GEMINI_API_KEY12: ""
+  GEMINI_API_KEY13: ""
+  GEMINI_API_KEY14: ""
+  GEMINI_API_KEY15: ""
+  GEMINI_API_KEY16: ""
+  GROQ_API_KEY1: ""
+  GROQ_API_KEY2: ""
+  GROQ_API_KEY3: ""
+  GROQ_API_KEY4: ""
+  GROQ_API_KEY5: ""
+  GROQ_API_KEY6: ""
+  GROQ_API_KEY7: ""
+  GROQ_API_KEY8: ""
+  GROQ_API_KEY9: ""
+  GROQ_API_KEY10: ""
+  GROQ_API_KEY11: ""
+  GROQ_API_KEY12: ""
+  GROQ_API_KEY13: ""
+  GROQ_API_KEY14: ""
+  GROQ_API_KEY15: ""
+  GROQ_API_KEY16: ""
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN}
+      FILES_DOMAIN: ${FILES_DOMAIN:?set FILES_DOMAIN}
+      BUCKET: ${MINIO_BUCKET_NAME:-resumes}
+    ports:
+      - "${PUBLIC_BIND:-0.0.0.0}:80:80"
+      - "${PUBLIC_BIND:-0.0.0.0}:443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    networks:
+      - resumatch-network
+    logging: *logs
+
+  postgres:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    logging: *logs
+
+  redis:
+    container_name: !reset null
+    ports: !reset []
+    logging: *logs
+
+  minio:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?set MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY}
+      MINIO_API_CORS_ALLOW_ORIGIN: https://${SITE_DOMAIN}
+    logging: *logs
+
+  minio-setup:
+    container_name: !reset null
+    logging: *logs
+
+  migrate:
+    container_name: !reset null
+    image: resumatch-backend:${IMAGE_TAG:-none}
+    build: !reset null
+    pull_policy: never
+    logging: *logs
+
+  backend:
+    container_name: !reset null
+    image: resumatch-backend:${IMAGE_TAG:-none}
+    ports: !reset []
+    environment:
+      ALLOW_DEV_DEFAULTS: "false"
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "true"
+      # Caddy, then the Next.js /api/backend rewrite
+      TRUST_PROXY_HOPS: "2"
+      CORS_ORIGIN: https://${SITE_DOMAIN}
+      S3_PUBLIC_ENDPOINT: https://${FILES_DOMAIN}
+    logging: *logs
+
+  ml:
+    container_name: !reset null
+    image: resumatch-ml:${IMAGE_TAG:-none}
+    ports: !reset []
+    environment:
+      <<: *groq_only
+    deploy:
+      resources:
+        limits:
+          memory: 1536m
+    logging: *logs
+
+  ml-worker:
+    image: resumatch-ml:${IMAGE_TAG:-none}
+    build: !reset null
+    pull_policy: never
+    environment:
+      <<: *groq_only
+      OCR_QUEUE_ENABLED: "true"
+    logging: *logs
+
+  # `extends` in docker-compose.yml copies the base ml-worker, not the overlay above, so repeat it
+  ml-ocr-worker:
+    profiles: !reset []
+    image: resumatch-ml:${IMAGE_TAG:-none}
+    build: !reset null
+    pull_policy: never
+    environment:
+      <<: *groq_only
+      OCR_QUEUE_ENABLED: "true"
+    logging: *logs
+
+  frontend:
+    container_name: !reset null
+    image: resumatch-frontend:${IMAGE_TAG:-none}
+    build:
+      args:
+        # Next.js fixes the Content-Security-Policy at build time
+        S3_PUBLIC_ENDPOINT: https://${FILES_DOMAIN}
+    ports: !reset []
+    environment:
+      NEXT_PUBLIC_API_URL: ""
+      S3_PUBLIC_ENDPOINT: https://${FILES_DOMAIN}
+    logging: *logs
+
+volumes:
+  caddy_data:
+  caddy_config:
