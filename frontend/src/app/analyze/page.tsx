@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   apiClient,
@@ -11,6 +11,7 @@ import {
   AnalysisResult,
   MatchResult,
 } from '@/lib/apiClient';
+import { useAuth } from '@/lib/authContext';
 import { UsagePanel } from '@/components/UsagePanel';
 import { AiPrivacyChoice } from '@/components/AiPrivacyChoice';
 import { ReadingSheet } from '@/components/ui/ReadingSheet';
@@ -575,10 +576,28 @@ function AnalyzePageContent() {
   );
 }
 
+/** Sends logged-out visitors to log in. The page inside loads data at once, so it mounts only after that check. */
+function RequireLogin({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const resumeId = useSearchParams().get('resumeId');
+  const { isAuthenticated, isLoading } = useAuth();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      const back = resumeId ? `/analyze?resumeId=${encodeURIComponent(resumeId)}` : '/analyze';
+      router.replace(`/login?next=${encodeURIComponent(back)}`);
+    }
+  }, [isLoading, isAuthenticated, resumeId, router]);
+
+  return isAuthenticated ? children : <AnalyzeLoading />;
+}
+
 export default function AnalyzePage() {
   return (
     <Suspense fallback={<AnalyzeLoading />}>
-      <AnalyzePageContent />
+      <RequireLogin>
+        <AnalyzePageContent />
+      </RequireLogin>
     </Suspense>
   );
 }
