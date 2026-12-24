@@ -1,12 +1,17 @@
 # ResuMatch AI
 
 ResuMatch AI parses a resume the way an applicant-tracking system would, flags layout problems that
-break ATS parsers, and scores how well the resume matches a job description. The match score is
-explainable: hybrid retrieval (BM25 + pgvector), Reciprocal Rank Fusion and a cross-encoder reranker
-pick the resume passages that matter, and a skill-gap analysis shows which requirements are covered
-or missing. **Match scores come from the ML pipeline only, never from an LLM.** An optional LLM tier
-writes improvement suggestions and bullet rewrites, and every rewrite is grounded against the
-original resume text.
+break ATS parsers, and checks how well the resume fits a job description.
+
+With AI keys set, each match gets two verdicts, **strict** and **non-strict**, each one of Good Fit,
+Potential Fit or No Fit. **The AI reads the facts; fixed rules in code decide the verdict.** Quotes the
+AI takes from the resume are checked against its text, and you see which requirements are shown, only
+listed or missing, plus a plan for closing the gaps.
+
+A second, older score comes from the ML pipeline alone (BM25 + pgvector retrieval, Reciprocal Rank
+Fusion, a cross-encoder reranker and skill coverage). It is shown as "Older score" beside the verdicts,
+and it is the only score when AI is off. An optional LLM tier also writes improvement suggestions and
+bullet rewrites, grounded against the original resume text.
 
 | Match result | Dashboard on a phone |
 | :---: | :---: |
@@ -41,22 +46,32 @@ flowchart LR
    `POST /v1/resumes/:id/complete`. The backend enqueues `PARSE_DOCUMENT`.
 2. **Parse.** The worker extracts text (PyMuPDF / python-docx, Tesseract OCR for scans), sections,
    skills and contact details, and scores ATS hazards (multi-column, tables, header/footer text,
-   missing sections). PII is redacted before anything reaches an LLM.
+   missing sections). Personal details are removed before the resume text is sent to an LLM, unless
+   the user chooses to share them.
 3. **Embed.** Section-aware chunks (≤ 240 tokens) are embedded with `all-MiniLM-L6-v2` (384-d) into
    pgvector with an HNSW index, plus a `tsvector` GIN index for BM25.
-4. **Match.** For a job description: BM25 + vector retrieval, RRF fusion, `ms-marco-MiniLM-L-6-v2`
+4. **Score (older score).** For a job description: BM25 + vector retrieval, RRF fusion, `ms-marco-MiniLM-L-6-v2`
    reranking, then skill coverage. Final score = 0.65 × reranker + 0.25 × skill coverage + 0.10 × vector
    similarity. Coverage counts required skills fully and preferred skills at half weight, and
    treats "X or Y" as one requirement. Skills come from the JD form, or are read from the JD's
    "Required" / "Preferred" sections. If the JD names no recognizable skills, the coverage term is
    dropped rather than counted as 100%.
-5. **Explain and improve.** The match explanation lists matched/missing skills and the top resume
-   passages. Optional LLM analysis and rewrites are checked against the resume text, and fabricated
+5. **Judge (two verdicts).** An LLM (Groq, falling back to Gemini) lists the job's requirements and,
+   for each, whether the resume shows it owned, used, only mentioned or not at all, with a short quote.
+   Code checks the quotes and the years against the resume's dates, then fixed rules give the strict
+   and non-strict verdicts ([`ml/scoring/two_mode.py`](ml/scoring/two_mode.py)). If no AI is
+   available, the match keeps the older score only.
+6. **Explain and improve.** The result shows the reasons, checked strengths, gaps and what would
+   change them. Optional LLM analysis and rewrites are checked against the resume text, and fabricated
    quotes are rejected.
 
 ---
 
 ## Measured results (every number links to its source)
+
+The matching numbers below are for the **older score**, not the strict / non-strict verdicts. The
+verdict rules were tuned against hand-labelled pairs, and they do not yet have a clean accuracy figure
+from unseen pairs run through the live models.
 
 | Area | Result | Evidence |
 | :--- | :--- | :--- |
@@ -140,7 +155,10 @@ query strings or tokens (SEC-14, with canary tests). See [observability/README.m
 
 ## Limitations
 
-- **Verdicts are weak on real postings.** On 180 human-labeled pairs the ranking within a job is
+- **The two verdicts are guidance.** Telling real use of a skill from a passing mention is hard, the
+  AI's reading can differ between runs, and location, visa, clearance and licence needs are assumed met
+  unless the resume says otherwise.
+- **The older score's bands are weak on real postings.** On 180 human-labeled pairs the ranking within a job is
   fair (78%), but the strong / medium / weak band is right only 49% of the time: weak same-field
   candidates at the wrong level score too high, and strong candidates on short postings score too
   low. With 30–100 pairs per set, differences under about 10 points are within noise. More blind
@@ -154,8 +172,8 @@ query strings or tokens (SEC-14, with canary tests). See [observability/README.m
 - **End-to-end tests need the running stack.** CI runs them in the `e2e` (API smoke) and
   `browser-e2e` (Playwright, including accessibility checks) jobs, which start the full Docker
   Compose stack, so they are slower than the unit suites.
-- **Not deployed.** The Render deployment (Phase 10B Workstream C) is deferred, so there is no live
-  demo.
+- **No live demo.** A one-server production setup is included (see Deploying), but no public instance
+  is linked here.
 - Tracing covers HTTP and the match pipeline. LLM token and cost metrics have a dashboard, but cost
   is an estimate: it is 0 unless `LLM_PRICES_JSON` sets prices, because every configured tier is free.
 
