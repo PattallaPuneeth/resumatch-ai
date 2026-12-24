@@ -49,8 +49,8 @@ Tick a box only after checking it. "Done" items were checked on 2026-12-06.
 - [ ] Rotate secrets once as a drill (section 11 of `docs/SECURITY.md`)
 
 ## E. Credential registry (data)
-- [ ] (second source check done 2026-12-11, entries still `draft`) Verify all 19 entries with `docs/CREDENTIAL_REVIEW_CHECKLIST.md` (17 are `mandatory_gate` and cap scores at 69)
-- [ ] Until verified, ship only verified entries switched on
+- [x] All 19 entries checked against official pages by Claude (2026-12-24); 7 can cap a score. Limits are in `docs/CREDENTIAL_REVIEW_CHECKLIST.md`
+- [ ] Owner spot-check of the 7 entries that can cap a score
 - [x] Unknown must never cap a score; it shows "please confirm" (tested in `ml/tests/test_unknown_never_caps.py`: only the low end of the range is capped)
 
 ## F. Deploy

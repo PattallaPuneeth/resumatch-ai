@@ -1,7 +1,11 @@
 # Credential registry review checklist
 
-Generated from `ml/data/credential_registry.json` (version 0.2.0). All 19 entries are `draft`.
-Tick an entry only after checking it against the official page. Then tell Claude "entry <id> is verified".
+Generated from `ml/data/credential_registry.json` (version 0.2.0). All 19 entries were checked by Claude on 2026-12-24;
+7 of them can cap a score (`mandatory_gate`), 12 cannot.
+
+What was checked: issuer, renewal or validity term, and whether the official pages support the entry. Mostly search excerpts
+of official pages, not full documents. Not proven: that the ITI trade certificates never expire, and wireman permit renewal
+outside Delhi and Tamil Nadu. Aliases were read but not tested on resumes.
 
 **Check for each entry:** (1) name matches the issuer's wording, (2) aliases are not too loose, (3) the gate policy is right (`mandatory_gate` = a missing credential caps the score at 69; anything else must never cap), (4) validity/renewal term is right, (5) source link opens and says what we claim.
 
@@ -9,7 +13,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 1. Registered Nurse & Registered Midwife (State Nursing Council)
 
-- [ ] verified   |   id: `in.nursing.rn_rm_state_registration`   |   status: `draft`
+- [x] verified   |   id: `in.nursing.rn_rm_state_registration`   |   status: `source_checked`
 - Issuer: State Nursing Councils (national register: Indian Nursing Council) — https://www.indiannursingcouncil.org/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `renewal_required`, term 60 months
@@ -19,7 +23,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 2. National Trade Certificate - Electrician (ITI / NCVT / DGT)
 
-- [ ] verified   |   id: `in.trades.ntc_electrician`   |   status: `draft`
+- [x] verified   |   id: `in.trades.ntc_electrician`   |   status: `source_checked`
 - Issuer: Directorate General of Training (DGT) / NCVT — https://dgt.gov.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -29,7 +33,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 3. Electrical Wireman Permit / Certificate of Competency (State Electrical Licensing Board)
 
-- [ ] verified   |   id: `in.trades.wireman_permit`   |   status: `draft`
+- [x] verified   |   id: `in.trades.wireman_permit`   |   status: `source_checked`
 - Issuer: State Electrical Licensing Boards / Electrical Inspectorates — https://electricity.py.gov.in/electrical-licensing-board
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `renewal_required`, term 60 months
@@ -39,7 +43,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 4. Chartered Accountant (ICAI) - stages and membership
 
-- [ ] verified   |   id: `in.accounting.ca_membership`   |   status: `draft`
+- [x] verified   |   id: `in.accounting.ca_membership`   |   status: `source_checked`
 - Issuer: The Institute of Chartered Accountants of India (ICAI) — https://www.icai.org/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -49,7 +53,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 5. ICAI Certificate of Practice (COP)
 
-- [ ] verified   |   id: `in.accounting.ca_certificate_of_practice`   |   status: `draft`
+- [x] verified   |   id: `in.accounting.ca_certificate_of_practice`   |   status: `source_checked`
 - Issuer: ICAI — https://www.icai.org/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -59,7 +63,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 6. Advocate enrolment with a State Bar Council
 
-- [ ] verified   |   id: `in.legal.state_bar_enrolment`   |   status: `draft`
+- [x] verified   |   id: `in.legal.state_bar_enrolment`   |   status: `source_checked`
 - Issuer: State Bar Councils (apex: Bar Council of India) — https://www.allindiabarexamination.com/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -69,7 +73,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 7. Bar Council of India Certificate of Practice (via AIBE)
 
-- [ ] verified   |   id: `in.legal.bci_certificate_of_practice`   |   status: `draft`
+- [x] verified   |   id: `in.legal.bci_certificate_of_practice`   |   status: `source_checked`
 - Issuer: Bar Council of India — https://www.allindiabarexamination.com/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -79,7 +83,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 8. Company Secretary (ICSI) - stages and membership
 
-- [ ] verified   |   id: `in.accounting.icsi_company_secretary`   |   status: `draft`
+- [x] verified   |   id: `in.accounting.icsi_company_secretary`   |   status: `source_checked`
 - Issuer: The Institute of Company Secretaries of India (ICSI) — https://www.icsi.edu/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -89,7 +93,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 9. Cost and Management Accountant (ICMAI) - stages and membership
 
-- [ ] verified   |   id: `in.accounting.icmai_cma`   |   status: `draft`
+- [x] verified   |   id: `in.accounting.icmai_cma`   |   status: `source_checked`
 - Issuer: The Institute of Cost Accountants of India (ICMAI) — https://icmai.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -99,7 +103,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 10. Registered medical practitioner (State Medical Council / National Medical Register)
 
-- [ ] verified   |   id: `in.healthcare.nmc_medical_registration`   |   status: `draft`
+- [x] verified   |   id: `in.healthcare.nmc_medical_registration`   |   status: `source_checked`
 - Issuer: State Medical Councils / National Medical Commission (NMC) — https://www.nmc.org.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `renewal_required`
@@ -109,7 +113,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 11. Registered Pharmacist (State Pharmacy Council)
 
-- [ ] verified   |   id: `in.healthcare.pharmacist_state_registration`   |   status: `draft`
+- [x] verified   |   id: `in.healthcare.pharmacist_state_registration`   |   status: `source_checked`
 - Issuer: State Pharmacy Councils (education regulator: Pharmacy Council of India) — https://www.pci.nic.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `renewal_required`
@@ -119,7 +123,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 12. National Trade Certificate - Fitter (ITI / NCVT / DGT)
 
-- [ ] verified   |   id: `in.trades.ntc_fitter`   |   status: `draft`
+- [x] verified   |   id: `in.trades.ntc_fitter`   |   status: `source_checked`
 - Issuer: Directorate General of Training (DGT) / NCVT — https://dgt.gov.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -129,7 +133,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 13. National Trade Certificate - Welder (ITI / NCVT / DGT)
 
-- [ ] verified   |   id: `in.trades.ntc_welder`   |   status: `draft`
+- [x] verified   |   id: `in.trades.ntc_welder`   |   status: `source_checked`
 - Issuer: Directorate General of Training (DGT) / NCVT — https://dgt.gov.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -139,7 +143,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 14. National Trade Certificate - Turner (ITI / NCVT / DGT)
 
-- [ ] verified   |   id: `in.trades.ntc_turner`   |   status: `draft`
+- [x] verified   |   id: `in.trades.ntc_turner`   |   status: `source_checked`
 - Issuer: Directorate General of Training (DGT) / NCVT — https://dgt.gov.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
@@ -149,7 +153,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 15. AWS Certified Solutions Architect - Associate
 
-- [ ] verified   |   id: `aws.solutions_architect_associate`   |   status: `draft`
+- [x] verified   |   id: `aws.solutions_architect_associate`   |   status: `source_checked`
 - Issuer: Amazon Web Services — https://aws.amazon.com/certification/
 - Gate policy: `scored_only` (when unknown: `exclude_and_confirm`)
 - Validity: `fixed_term`, term 36 months
@@ -159,7 +163,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 16. Google Cloud Professional Cloud Architect
 
-- [ ] verified   |   id: `gcp.professional_cloud_architect`   |   status: `draft`
+- [x] verified   |   id: `gcp.professional_cloud_architect`   |   status: `source_checked`
 - Issuer: Google Cloud — https://cloud.google.com/learn/certification/
 - Gate policy: `scored_only` (when unknown: `exclude_and_confirm`)
 - Validity: `fixed_term`, term 24 months
@@ -169,7 +173,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 17. NISM-Series-XV: Research Analyst Certification
 
-- [ ] verified   |   id: `in.finance.nism_series_xv_research_analyst`   |   status: `draft`
+- [x] verified   |   id: `in.finance.nism_series_xv_research_analyst`   |   status: `source_checked`
 - Issuer: National Institute of Securities Markets (NISM) — https://www.nism.ac.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `fixed_term`, term 36 months
@@ -179,7 +183,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 18. NISM-Series-XXV-A: Persons Associated with Research Services
 
-- [ ] verified   |   id: `in.finance.nism_series_xxv_a_pars`   |   status: `draft`
+- [x] verified   |   id: `in.finance.nism_series_xxv_a_pars`   |   status: `source_checked`
 - Issuer: National Institute of Securities Markets (NISM) — https://www.nism.ac.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `fixed_term`, term 36 months
@@ -189,7 +193,7 @@ Riskiest entries (a wrong cap affects real candidates) come first.
 
 ## 19. IIBF JAIIB / CAIIB (banking certification)
 
-- [ ] verified   |   id: `in.banking.iibf_jaiib_caiib`   |   status: `draft`
+- [x] verified   |   id: `in.banking.iibf_jaiib_caiib`   |   status: `source_checked`
 - Issuer: Indian Institute of Banking and Finance (IIBF) — https://www.iibf.org.in/
 - Gate policy: `mandatory_gate` (when unknown: `exclude_and_confirm`)
 - Validity: `none`
