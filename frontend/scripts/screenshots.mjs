@@ -66,8 +66,8 @@ try {
 
   await page.goto(`${BASE}/analyze`);
   await page.getByTestId('mode-b-btn').click();
-  await page.getByPlaceholder('e.g. Senior Backend Engineer').fill('Backend Platform Engineer');
-  await page.getByPlaceholder('e.g. Acme Corporation').fill('Northwind Pay');
+  await page.getByPlaceholder('e.g. Java Developer').fill('Backend Platform Engineer');
+  await page.getByPlaceholder('e.g. Company A').fill('Northwind Pay');
   await page.locator('textarea').first().fill(JOB);
   await page.getByRole('button', { name: 'Match & Analyze JD' }).click();
   const results = page.getByTestId('mode-b-results');
@@ -82,7 +82,7 @@ try {
   await p2.goto(`${BASE}/dashboard`);
   await p2.getByText('alex_morgan_resume.pdf').first().waitFor();
   await p2.addStyleTag({ content: 'header{position:static !important}' });
-  await p2.getByText('Your Resumes').scrollIntoViewIfNeeded();
+  await p2.getByRole('heading', { name: 'Your Resumes' }).scrollIntoViewIfNeeded();
   await p2.waitForTimeout(800);
   await p2.screenshot({ path: `${OUT}/phone-dashboard.png` });
 
