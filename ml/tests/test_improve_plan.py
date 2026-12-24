@@ -50,3 +50,14 @@ def test_years_as_the_only_gap_replaces_the_ai_one_change() -> None:
     res = analyze_two_mode("Wrote SQL reports for the sales team", "Analyst, 3 years, SQL",
                            llm=lambda _s, _u: next(answers), as_of=date(2026, 12, 1))
     assert "Never stretch a date" in res["explanation"]["one_change"]
+
+
+def test_the_ai_is_told_todays_date() -> None:
+    seen: list[str] = []
+
+    def fake(system: str, user: str) -> str:
+        seen.append(user)
+        return "{}"
+
+    analyze_two_mode("Developer (2021 - present)", "Developer, 4 years", llm=fake, as_of=date(2026, 12, 24))
+    assert "TODAY is 2026-12-24" in seen[0]

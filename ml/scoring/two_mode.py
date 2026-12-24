@@ -560,11 +560,13 @@ def analyze_two_mode(
 
     clean_resume = resume if share_personal else redact_personal(resume, candidate_name)
     privacy = f"\n\n{privacy_note(True)}" if share_personal else ""
+    # Without the date the model guesses the year and counts too few years for a job marked "Present".
+    today = f"\n\nTODAY is {(as_of or date.today()).isoformat()}. A job marked Present or Current runs up to today."
 
     def one_try(ask: Callable[[str, str], str]) -> tuple[dict[str, Any], dict[str, Any]] | None:
         for _attempt in (1, 2):  # one retry when the JSON is broken or has the wrong shape
             try:
-                parsed = parse(ask(PROMPT_V5 + privacy, user_prompt(jd, resume, candidate_name, share_personal)))
+                parsed = parse(ask(PROMPT_V5 + privacy, user_prompt(jd, resume, candidate_name, share_personal) + today))
                 if not isinstance(parsed, dict):
                     raise ValueError("facts are not a JSON object")
                 return parsed, bands_from_facts(parsed, clean_resume, as_of=as_of)
