@@ -229,6 +229,10 @@ def clean_facts(facts: object) -> dict[str, Any]:
     }
 
 
+# a requirement line that asks for a length of experience, e.g. "4-8 years", "10+ years"
+_YEARS_LINE = re.compile(r"\d+\s*\+?\s*(?:(?:-|\u2013|to)\s*\d+\s*)?\+?\s*years?", re.I)
+
+
 def bands_from_facts(
     facts: dict[str, Any], resume: str, *, as_of: date | None = None,
     quote_frac: float = 0.8, far_below_frac: float = 0.5, short_frac: float = 0.7, stale_years: int = 5,
@@ -332,7 +336,13 @@ def bands_from_facts(
     if elig or same is False or far_below or (core and len(unshown) >= 0.5 * len(core) and main_unshown):
         non_strict = NO
     else:
-        core_ok = all(q.get("evidence_level") in ("owned", "used") or q.get("accepted_alternative") for q in core)
+        # The lenient reader judges years from the dates (`short`), so an "N years" line is not a second test of them.
+        # It also forgives one unshown must-have when there are 4 or more and it is not the first (main) one: some AIs
+        # mark nearly every JD line as a must-have (Groq 341 of 345 on 60 pairs, Claude 248 of 338).
+        counted = [q for q in core if not (_num(asked) and _YEARS_LINE.search(str(q.get("need", ""))))]
+        bad = [q for q in counted
+               if q.get("evidence_level") not in ("owned", "used") and not q.get("accepted_alternative")]
+        core_ok = not bad or (len(bad) == 1 and len(counted) >= 4 and bad[0] is not counted[0])
         non_strict = GO if (core and core_ok and gaps <= 2 and not short and not stale) else PO
     # Rule RA (owner's Engagement-Duration "Option 2": a person who is working now in a closely related technical role,
     # and whose missing core item has a close skill, is Potential Fit for the lenient reader, not No Fit).

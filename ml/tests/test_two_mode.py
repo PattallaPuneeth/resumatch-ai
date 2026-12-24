@@ -600,3 +600,25 @@ def test_exactly_the_asked_years_is_good_in_both():
 def test_no_years_asked_does_not_hold_strict_back():
     r = run(_years(None, 1))
     assert r["strict"] == GO
+
+
+def _four_core(*levels):
+    return [req(["Python", "SQL", "pipelines", "Airflow"][i] if lv == "used" else f"skill {i}", lv, "Built Python and SQL pipelines" if lv == "used" else "") for i, lv in enumerate(levels)]
+
+
+def test_lenient_forgives_one_minor_unshown_must_have():
+    r = run(facts(_four_core("used", "used", "used", "none")))
+    assert (r["strict"], r["non_strict"]) == (PO, GO)
+
+
+def test_lenient_does_not_forgive_the_main_or_a_second_must_have():
+    assert run(facts(_four_core("mentioned", "used", "used", "used")))["non_strict"] == PO
+    assert run(facts(_four_core("used", "used", "none", "none")))["non_strict"] == PO
+    assert run(facts(_four_core("used", "used", "none")))["non_strict"] == PO  # fewer than 4 must-haves
+
+
+def test_lenient_reads_a_years_line_from_the_dates_not_as_a_skill():
+    reqs = [*_four_core("used", "used"), req("4-8 years of experience", "none")]
+    r = run(facts(reqs, years={"asked": 4, "shown_by_dates": 5}))
+    assert r["non_strict"] == GO
+    assert r["strict"] != GO
