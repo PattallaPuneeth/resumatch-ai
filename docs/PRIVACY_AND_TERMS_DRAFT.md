@@ -20,7 +20,7 @@ Last code check: 2026-12-12.
 **Why.** To read your resume, compare it with a job, and show you the result with tips. Nothing else.
 
 **Who sees it.** Your resume text and the job text are sent to an AI service to write explanations and tips
-([PROVIDERS NAMED IN PRODUCTION, e.g. Google Gemini, Groq]). We do not sell your data and we do not use your resume to advertise.
+(Groq). We do not sell your data and we do not use your resume to advertise.
 Hosting and storage are provided by [HOST / STORAGE PROVIDER].
 
 **How long.** Until you delete a resume or your account. Unfinished uploads older than 24 hours are removed automatically.
@@ -31,7 +31,7 @@ removes your resumes, uploaded files, jobs, match results, sessions and recovery
 To ask for a copy of your data or for help, write to [CONTACT EMAIL].
 
 **Security.** Files are stored privately and reached only through short-lived links. Traffic uses HTTPS. No system is perfectly safe, and we will
-tell affected users if a breach exposes their data [DECIDE NOTICE PERIOD].
+tell affected users if a breach exposes their data within 72 hours of finding out.
 
 **Children.** The service is not for people under [18 / LOCAL AGE].
 
@@ -50,13 +50,14 @@ tell affected users if a breach exposes their data [DECIDE NOTICE PERIOD].
 4. **Accounts.** Keep your password and recovery codes safe. We may suspend accounts that abuse the service.
 5. **Availability.** The service is provided "as is". We may change or stop it, and we do not promise it will always be available or error free.
 6. **Liability.** To the extent the law allows, we are not responsible for losses from decisions you make using the results. [CHECK WITH A LAWYER]
-7. **Governing law.** [JURISDICTION].
+7. **Governing law.** The laws of India apply.
 8. **Contact.** [CONTACT EMAIL].
 
 ---
 
 ## Check before publishing (found while writing this)
-- Fill every `[BRACKET]`. Name the real AI providers in use; today the code supports Gemini and Groq.
+- Fill every `[BRACKET]`. Still open: operator name and contact email (owner left them blank on 2026-12-24), host,
+  security-record retention, minimum age and the lawyer check on liability.
 - Confirm the security-record retention. `docs/SECURITY.md` says 30 days, but no log-rotation job exists in the repo; set it on the host.
 - `docs/SECURITY.md` says the Redis cache is purged on account deletion. The deletion route (`backend/src/routes/auth.ts`) does not touch Redis.
   I found no per-user Redis cache of resume text in the backend code, so this is probably a documentation error, but confirm on staging.

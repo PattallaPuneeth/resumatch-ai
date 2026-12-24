@@ -107,6 +107,16 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: 'leak',
+    title: 'If your data is leaked',
+    body: (
+      <p>
+        No system is perfectly safe. If someone gets your data without permission, we will tell the affected users within
+        72 hours of finding out.
+      </p>
+    ),
+  },
+  {
     id: 'changes',
     title: 'Changes to this page',
     body: <p>If we change how we handle your data, we will update this page and the date at the top.</p>,
@@ -119,7 +129,7 @@ export default function PrivacyPage() {
       testId="privacy-page"
       title="Privacy"
       intro="Your resume is personal. This page says what we keep, what goes out to AI services, and what you can control."
-      updated="23 December 2026"
+      updated="24 December 2026"
       sections={SECTIONS}
     />
   );

@@ -74,6 +74,11 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: 'law',
+    title: 'Which law applies',
+    body: <p>The laws of India apply to these terms.</p>,
+  },
+  {
     id: 'service-changes',
     title: 'Changes and breaks',
     body: (
@@ -91,7 +96,7 @@ export default function TermsPage() {
       testId="terms-page"
       title="Terms of use"
       intro="The rules for using ResuMatch, in simple words."
-      updated="23 December 2026"
+      updated="24 December 2026"
       sections={SECTIONS}
     />
   );
